@@ -21,10 +21,15 @@ const vus = new Set();
     if (/stimulus\s*:|points clés\s*:|orga\s*:|accueil \+ activation/i.test(tout)) err.push('note coach ou timing le ' + j.d);
     if (/https?:|www\.|@[\w-]+\.\w|<\w/i.test(tout)) err.push('lien, adresse ou code le ' + j.d);
     if (tout.length > 2500) err.push('texte anormalement long le ' + j.d);
-    const f = L.lireForce(j.force), w = L.lireWod(j.wod, j.hyrox), m = [...(f?.lignes || []), ...(w?.secs.flatMap(x => x.lignes) || [])].filter(o => o.mv);
-    if (!w) avis.push('pas de WOD le ' + j.d); if (f && !f.lignes.some(o => o.mv)) avis.push('aucune charge à noter en force le ' + j.d);
-    m.forEach(o => { if (o.kg && (o.kg[0] < o.kg[1] || o.kg[0] > 300)) avis.push(`charge à relire le ${j.d} : ${o.t}`); });
-    console.log(j.d, '|', j.hyrox ? 'HYROX' : f?.titre || '-', '|', w?.titre || '-', '|', w?.secs.map(x => x.score?.l).filter(Boolean).join(', ') || 'sans score', '|', m.map(o => o.mv + (o.pct ? ` ${o.pct}%` : o.kg ? ` ${o.kg.join('/')}` : '') + (o.reps ? ` x${o.reps}` : '')).join(' ; '));
+    for (const x of ['h', 'b']) {
+      const f = L.lireForce(L.pourSexe(j.force, x)), w = L.lireWod(L.pourSexe(j.wod, x), j.hyrox), m = [...(f?.lignes || []), ...(w?.secs.flatMap(y => y.lignes) || [])].filter(o => o.mv);
+      if (x === 'h') {
+        if (!w) avis.push('pas de WOD le ' + j.d); if (f && !f.lignes.some(o => o.mv)) avis.push('aucune charge à noter en force le ' + j.d);
+        console.log(j.d, '|', j.hyrox ? 'HYROX' : f?.titre || '-', '|', w?.titre || '-', '|', w?.secs.map(y => y.score?.l).filter(Boolean).join(', ') || 'sans score');
+      }
+      m.forEach(o => { if (o.kg && o.kg[0] > 300) avis.push(`charge à relire le ${j.d} : ${o.t}`); });
+      console.log(x === 'h' ? '   hommes :' : '   femmes :', m.map(o => o.mv + (o.pct ? ` ${o.pct}%` : o.kg ? ` ${o.n > 1 ? o.n + '×' : ''}${o.kg[0]}kg` : ' sans charge') + (o.reps ? ` x${o.reps}` : '')).join(' ; '));
+    }
   });
 });
 avis.forEach(a => console.log('À RELIRE :', a)); err.forEach(e => console.log('ERREUR :', e));

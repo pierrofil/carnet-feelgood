@@ -8,13 +8,15 @@ Une page web installable, sans compte ni serveur : les données restent sur le t
 - `sw.js` : fonctionnement sans connexion. `outils/version.py` y change le nom du cache.
 - `outils/verifier.js LUNDI` : contrôle le programme avant mise en ligne.
 - `outils/excel_vers_programme.py classeur.xlsx programme.json AAAA-MM-JJ` : prépare la semaine depuis un fichier Excel.
+- `outils/tests/lecture.js` : vérifie la lecture des séances.
 - `outils/tests/essai.py` : rejoue un mois d'utilisation, avec un programme inventé.
 
 ## Changer l'appli
-1. Modifier, ajouter un test pour chaque nouveauté, lancer `python3 outils/tests/essai.py` et regarder les captures.
+1. Modifier, ajouter un test pour chaque nouveauté, lancer `node outils/tests/lecture.js` et `python3 outils/tests/essai.py` et regarder les captures.
 2. Lancer `python3 outils/version.py`, compléter `JOURNAL.md`.
 
 ## Règles
+- Deux valeurs (22/15, 15/12 Cal, 60/50cm) : toujours hommes / femmes.
 - Simple avant tout : toucher une séance, la lire, noter ses charges, gagner son trophée. Aucune étape en plus, pas d'explications sur le RPE ni de sources dans l'appli.
 - Données : clé `carnet-feelgood` du stockage local. Toujours relire les anciennes ; un champ nouveau peut manquer. Un trophée gagné ne se perd pas.
 - Aucun trophée ni rappel ne pousse à s'entraîner tous les jours ; le repos est valorisé.

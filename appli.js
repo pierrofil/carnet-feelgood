@@ -69,14 +69,14 @@ const conseil = (o, d) => {
 const empreinte = j => { let h = 0; for (const c of j.force + '|' + j.wod) h = (h * 31 + c.charCodeAt(0)) | 0; return String(h); };
 const source = d => DB.seances[d]?.src || seance(d);
 const champs = d => { const e = empreinte(source(d)); let f = DB.brouillons[d]; if (!f || f.src !== e) f = DB.brouillons[d] = { ...(DB.seances[d]?.f || {}), src: e }; return f; };
-const lire = d => { const j = source(d); return j ? { j, force: Lecture.lireForce(j.force), wod: Lecture.lireWod(j.wod, j.hyrox) } : null; };
+const lire = d => { const j = source(d); return j ? { j, act: Lecture.pourSexe(j.act, DB.ref), force: Lecture.lireForce(Lecture.pourSexe(j.force, DB.ref)), wod: Lecture.lireWod(Lecture.pourSexe(j.wod, DB.ref), j.hyrox) } : null; };
 const defN = (o, f, k) => f[k + 'n'] ? +f[k + 'n'] : (o.n || 1);
 const toursDe = (sec, f, i) => sec.tours || (sec.score?.type === 'tours' ? nombre(f[`s${i}`]) : sec.score?.type === 'temps' || sec.score?.type === 'nombre' ? 1 : null);
 const repsAuto = (o, sec, f, i) => { if (o.reps == null || o.libre) return null; const t = toursDe(sec, f, i); return t == null ? null : Math.round(o.reps * t * (o.moitie ? 0.5 : 1)); };
-/* Dans 22/15 : hommes / femmes. Puis les variantes plus légères, données par la salle. Seules les échelles connues sont ici. */
-const VARIANTES = { '22/15': [[22, 15], [20, 12], [12, 8]], '22.5/15': [[22.5, 15], [20, 12], [12, 8]] };
-const variantes = o => (o.kg && o.unite === 'halt' && VARIANTES[o.kg.join('/')] || []).map(v => v[DB.ref === 'b' ? 1 : 0]);
-const refKg = o => o.kg ? o.kg[DB.ref === 'b' ? 1 : 0] : null;
+/* Le texte est déjà lu pour un homme ou une femme : il ne reste qu'une charge. */
+const refKg = o => o.kg ? o.kg[0] : null;
+/* La charge que la personne a vraiment prise la dernière fois sur ce mouvement : elle choisit elle-même ses variantes. */
+const maDerniere = (o, d) => { let r = null; listeSeances().forEach(q => { if (q.d < d) q.w.forEach(w => { if (w.mv === o.mv && w.wod && w.top) r = w.top; }); }); return r && r !== refKg(o) ? r : null; };
 const val = (f, k, def) => f[k] !== undefined ? nombre(f[k]) : def;
 
 function calcul(d) {
@@ -155,8 +155,8 @@ const nav = () => { $('#nav').innerHTML = [['semaine', 'Séances'], ['charges', 
 
 const inp = (k, v, ph, mode = 'decimal') => `<input id="c-${k}" data-k="${k}" inputmode="${mode}" autocomplete="off" value="${esc(v ?? '')}" placeholder="${esc(ph ?? '')}">`;
 const jourC = d => cap1(dateFr(d, { weekday: 'long' }));
-const ligneP = (g, d = '') => !g ? '<div class="l sep"></div>' : `<div class="l${/^cap\s*:/i.test(g) ? ' cap' : ''}"><span>${esc(g)}</span>${d ? `<b>${d}</b>` : ''}</div>`;
-const sansRef = t => t.replace(/\s*@\s*(\d\s*x\s*)?\d+(?:[.,]\d+)?\s*\/\s*\d+(?:[.,]\d+)?\s*(kg)?/i, '');
+const ligneP = (g, d = '') => !g ? '<div class="l sep"></div>' : `<div class="l${/^cap\s*:?\s*\d/i.test(g) ? ' cap' : ''}"><span>${esc(g)}</span>${d ? `<b>${d}</b>` : ''}</div>`;
+const sansRef = t => t.replace(/\s*@\s*(\d\s*x\s*)?\d+(?:[.,]\d+)?(?![\d.,]*\s*(?:%|cm|à|to|-))\s*(kg)?/i, '');
 const nBt = (o, f, k) => { if (!o.choix) return ''; const n = defN(o, f, k); return `<button class="mini" data-a="deux" data-k="${k}n" data-v="${n === 2 ? 1 : 2}">${n} haltère${n > 1 ? 's' : ''}, changer</button>`; };
 
 /* 1. La semaine : on touche une séance pour l'ouvrir */
@@ -190,10 +190,10 @@ function ePlan() {
   tete(`<button class="retour" data-a="aller" data-v="semaine">‹ Ma semaine</button><div class="tete"><p>${cap1(dateFr(date))}</p><h1 style="margin-top:4px">${esc(titreJour(S))}</h1></div>`);
   const F = S.force, W = S.wod;
   const vf = F ? F.lignes.map((o, i) => { if (F.test ? /^TEST$/.test(o.t) : i === 0) return ''; const c = o.mv && !o.max && !o.rm ? conseil(o, date) : null; return ligneP(o.t, c ? kgT(c.kg) : ''); }).join('') : '';
-  const vw = W ? W.secs.map((sec, i) => `${sec.cle ? `<h3 style="margin:18px 0 6px">${sec.cle}. ${esc(sec.titre || (sec.score?.type === 'tours' ? 'AMRAP' : ''))}</h3>` : ''}${sec.lignes.map((o, j) => i === 0 && j === 0 && /^(WORKOUT|Benchmark)/i.test(o.t) ? '' : o.mv && o.kg ? ligneP(sansRef(o.t), (o.n === 2 && !o.choix ? '2 × ' : '') + kgT(refKg(o)) + (variantes(o).length ? `<small>ou ${variantes(o).slice(1).map(v => fr(v)).join(', ')}</small>` : '')) : ligneP(o.t)).join('')}`).join('') : '';
+  const vw = W ? W.secs.map((sec, i) => `${sec.cle ? `<h3 style="margin:18px 0 6px">${sec.cle}. ${esc(sec.titre || (sec.score?.type === 'tours' ? 'AMRAP' : ''))}</h3>` : ''}${sec.lignes.map((o, j) => i === 0 && j === 0 && /^(WORKOUT|Benchmark)/i.test(o.t) ? '' : o.mv && o.kg ? ligneP(sansRef(o.t), (o.n === 2 && !o.choix ? '2 × ' : '') + kgT(refKg(o))) : ligneP(o.t)).join('')}`).join('') : '';
   const scores = q?.scores || [];
   return `${q ? `<div class="mot"><b>${q.ton ? tonnes(q.ton) + ' soulevés' : 'Séance notée'}</b>${scores.length ? `<p>${scores.map(x => esc(x.l + ' : ' + scoreTxt(x))).join('<br>')}</p>` : ''}</div>` : ''}
-   ${S.j.act ? `<section style="padding-block:8px"><details><summary>Échauffement</summary><div class="coach" style="padding-bottom:12px">${esc(S.j.act)}</div></details></section>` : ''}
+   ${S.act ? `<section style="padding-block:8px"><details><summary>Échauffement</summary><div class="coach" style="padding-bottom:12px">${esc(S.act)}</div></details></section>` : ''}
    ${F ? `<section><h2>${F.test ? 'Test' : 'Force'}</h2><div class="texte">${vf}</div></section>` : ''}
    ${W ? `<section><h2>${S.j.hyrox ? esc(W.nom || 'Workout') : W.ref ? esc(W.ref) : 'WOD'}</h2><div class="texte">${vw}</div></section>` : ''}
    ${q ? '' : `<button class="lien" data-a="pasVenu" data-v="${date}" style="display:block;margin:0 auto">${date >= a ? 'Finalement, je ne viens pas' : 'Je n’y étais pas'}</button>`}
@@ -216,12 +216,12 @@ function eNoter() {
   }).join('') : '';
   const lw = W ? W.secs.map((sec, i) => {
     const s = sec.score, rows = sec.lignes.map((o, j) => { if (!o.mv) return ''; const k = `w${i}_${j}`, auto = repsAuto(o, sec, f, i), sansR = o.dist || o.unite === 'sled';
-      return `<div class="g"><label for="c-${k}k">${esc(o.mv)}${sansR ? `<small>${o.dist ? o.dist + ' m' : ''}</small>` : o.libre ? '<small>tes reps à toi</small>' : ''}</label>${inp(k + 'k', f[k + 'k'] ?? (refKg(o) != null ? fr(refKg(o)) : ''), '')}${sansR ? '<span></span>' : inp(k + 'r', f[k + 'r'] ?? auto ?? '', '–', 'numeric')}</div>${o.choix || variantes(o).length ? `<div class="sous">${variantes(o).length ? `<div class="var" role="group" aria-label="Variantes de charge">${variantes(o).map(v => `<button data-a="mettre" data-k="${k}k" data-v="${v}" aria-pressed="${nombre(f[k + 'k'] ?? fr(refKg(o))) === v}">${kgT(v)}</button>`).join('')}</div>` : ''}${nBt(o, f, k)}</div>` : ''}`; }).join('');
+      return `<div class="g"><label for="c-${k}k">${esc(o.mv)}${sansR ? `<small>${o.dist ? o.dist + ' m' : ''}</small>` : o.libre ? '<small>tes reps à toi</small>' : ''}</label>${inp(k + 'k', f[k + 'k'] ?? (refKg(o) != null ? fr(refKg(o)) : ''), '')}${sansR ? '<span></span>' : inp(k + 'r', f[k + 'r'] ?? auto ?? '', '–', 'numeric')}</div>${o.choix || maDerniere(o, date) ? `<div class="sous">${maDerniere(o, date) && nombre(f[k + 'k'] ?? fr(refKg(o) ?? 0)) !== maDerniere(o, date) ? `<button class="puce" data-a="mettre" data-k="${k}k" data-v="${maDerniere(o, date)}">Comme la dernière fois : ${kgT(maDerniere(o, date))}</button>` : ''}${nBt(o, f, k)}</div>` : ''}`; }).join('');
     const sc = !s ? '' : `<div class="score"><h3>${esc(s.l)}</h3><div class="ch">${s.type === 'temps' ? `<label>Minutes${inp(`s${i}`, f[`s${i}`], '', 'numeric')}</label><label>Secondes${inp(`s${i}s`, f[`s${i}s`], '', 'numeric')}</label>` : s.type === 'tours' ? `<label>Tours${inp(`s${i}`, f[`s${i}`], '', 'numeric')}</label><label>+ reps${inp(`s${i}s`, f[`s${i}s`], '0', 'numeric')}</label>` : `<label>${/distance/i.test(s.l) ? 'Mètres' : 'Nombre'}${inp(`s${i}`, f[`s${i}`], '', 'numeric')}</label>`}</div>${s.cap ? `<label class="coche"><input type="checkbox" id="c-s${i}c" data-k="s${i}c" ${f[`s${i}c`] ? 'checked' : ''}>Arrêté au cap (${s.cap} min)</label>` : ''}</div>`;
     if (!rows && !sc) return '';
     return `${sec.cle ? `<h3 style="margin-top:22px">${sec.cle}. ${esc((sec.titre || (s?.type === 'tours' ? 'AMRAP' : '')).replace(/\s*[-(].*$/, ''))}</h3>` : ''}${sc}${rows ? col + rows : ''}`;
   }).join('') : '';
-  return `${lf ? `<section><h2>${F.test ? 'Test' : 'Force'}</h2>${col}${lf}</section>` : ''}${lw ? `<section><h2>${S.j.hyrox ? 'HYROX' : W.ref ? esc(W.ref) : 'WOD'}</h2>${W.secs.some(q => q.lignes.some(o => o.mv && o.kg)) ? '<p class="petit" style="margin:4px 0 0">Charges du coach déjà remplies. Mets la tienne si tu as pris une variante.</p>' : ''}${lw}</section>` : ''}
+  return `${lf ? `<section><h2>${F.test ? 'Test' : 'Force'}</h2>${col}${lf}</section>` : ''}${lw ? `<section><h2>${S.j.hyrox ? 'HYROX' : W.ref ? esc(W.ref) : 'WOD'}</h2>${W.secs.some(q => q.lignes.some(o => o.mv && o.kg)) ? '<p class="petit" style="margin:4px 0 0">Charges du coach déjà remplies. Mets la tienne si tu as pris plus léger ou plus lourd.</p>' : ''}${lw}</section>` : ''}
    ${DB.seances[date] ? '<button class="lien" data-a="effacer" style="display:block;margin:0 auto">Effacer cette séance</button>' : ''}
    <div class="bas"><p class="petit" id="total"></p><button class="bt" id="enreg" data-a="enregistrer">Terminé</button></div>`;
 }
@@ -262,7 +262,7 @@ const FERMER = '<button class="bt vide" data-a="fermer">Fermer</button>';
 D.addEventListener('click', e => { if (e.target === D && DB.ref) fermer(); });
 D.addEventListener('cancel', e => { if (!DB.ref) e.preventDefault(); });
 const choixRef = () => `<div class="choix"><button data-a="ref" data-v="h" aria-pressed="${DB.ref === 'h'}"><strong>Homme</strong>22 kg dans 22/15</button><button data-a="ref" data-v="b" aria-pressed="${DB.ref === 'b'}"><strong>Femme</strong>15 kg dans 22/15</button></div>`;
-const accueil = () => ouvrir(`<div class="dlg"><h2>Bienvenue dans ton carnet</h2><p>Touche la séance qui t’intéresse pour la voir. Après, note tes charges : le carnet garde tes records et te donne tes trophées.</p><p>Quand le coach écrit <b>22/15 kg</b>, le premier poids est pour les hommes, le deuxième pour les femmes. Quelles charges veux-tu voir ? Tu pourras toujours prendre plus léger.</p>${choixRef()}<p class="petit">Tes charges restent sur ce téléphone. La salle ne les voit pas.</p></div>`);
+const accueil = () => ouvrir(`<div class="dlg"><h2>Bienvenue dans ton carnet</h2><p>Touche la séance qui t’intéresse pour la voir. Après, note tes charges : le carnet garde tes records et te donne tes trophées.</p><p>Quand le coach écrit <b>22/15 kg</b>, le premier poids est pour les hommes, le deuxième pour les femmes. Quelles charges veux-tu voir ? Tu pourras toujours noter la tienne.</p>${choixRef()}<p class="petit">Tes charges restent sur ce téléphone. La salle ne les voit pas.</p></div>`);
 const installee = matchMedia('(display-mode: standalone)').matches || navigator.standalone, cadre = window.top !== window;
 let invite = null; addEventListener('beforeinstallprompt', e => { e.preventDefault(); invite = e; });
 const reglages = () => ouvrir(`<div class="dlg"><h2>Réglages</h2><p>Les charges affichées :</p>${choixRef()}
@@ -340,7 +340,6 @@ document.addEventListener('input', e => {
   const k = e.target.dataset?.k; if (!k || !date) return; const f = champs(date);
   f[k] = e.target.type === 'checkbox' ? (e.target.checked ? '1' : '') : e.target.value; garder();
   if (/^s\d+$/.test(k)) { const i = +k.slice(1), sec = lire(date).wod.secs[i]; sec.lignes.forEach((o, j) => { const c = $(`#c-w${i}_${j}r`); if (c && f[`w${i}_${j}r`] === undefined) c.value = repsAuto(o, sec, f, i) ?? ''; }); }
-  const vb = $$(`.var [data-k="${k}"]`); vb.forEach(b => b.setAttribute('aria-pressed', nombre(e.target.value) === +b.dataset.v));
   totalLive();
 });
 if (/^#(charges|trophees)$/.test(location.hash)) ecran = location.hash.slice(1);

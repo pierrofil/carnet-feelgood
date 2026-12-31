@@ -33,13 +33,11 @@ with sync_playwright() as p:
     ouvre('2027-01-08');g.click('[data-a=pasVenu]');g.wait_for_selector('.cartes');assert vue().count('J’y serai')==1
     jour('2027-01-04',[0]);noter('2027-01-04');g.fill('#c-s0','6');g.fill('#c-s0s','5');assert g.input_value('#c-w0_3r')=='72'
     g.fill('#c-f5k','16');g.fill('#c-f5r','10');shot('3');t=fin();print('LUN',t);assert '2\u202f544' in t   # 72*22 + 16*10*3 tours*2 côtés
-    # variantes : 22, 20, 12 pour les hommes ; 15, 12, 8 pour les femmes ; les autres charges restent libres
-    V=lambda:[x.inner_text().replace('\u00a0',' ') for x in g.query_selector_all('.var button')]
-    ouvre('2027-01-04');assert 'ou 20, 12' in vue();g.click('.bas [data-v=noter]');g.wait_for_selector('.var');assert V()==['22 kg','20 kg','12 kg'],V()
-    g.click('.var button:nth-child(2)');assert g.input_value('#c-w0_3k')=='20' and g.get_attribute('.var button:nth-child(2)','aria-pressed')=='true';shot('variantes')
-    g.fill('#c-w0_3k','18');assert not g.query_selector('.var [aria-pressed=true]');g.click('.var button:nth-child(1)');assert '2\u202f544' in fin()
+    # deux valeurs : hommes / femmes, pour les poids, les calories et les hauteurs
     g.click('[data-a=reglages]');g.click('[data-a=ref][data-v=b]');shot('reglages',False);g.click('dialog [data-a=fermer]')
-    ouvre('2027-01-06');assert '47,5\u00a0kg' in vue() and '15\u00a0kg' in vue();g.click('nav [data-v=semaine]');g.wait_for_selector('.cartes')
+    ouvre('2027-01-05');assert '9 Cal ergo' in vue() and '35\u00a0kg' in vue() and '12/9' not in vue();g.click('.bas [data-v=noter]');g.wait_for_selector('#enreg')
+    # charge plus légère, choisie librement ; proposée ensuite « comme la dernière fois »
+    g.fill('#c-w0_4k','25');shot('libre');g.click('nav [data-v=semaine]');g.wait_for_selector('.cartes')
     g.click('[data-a=reglages]');g.click('[data-a=ref][data-v=h]');g.click('dialog [data-a=fermer]')
     # mercredi : oubli rappelé jeudi
     jour('2027-01-07',[0]);assert 'Mercredi, tu y étais' in vue();shot('4');g.click('[data-a=noterJour]');g.wait_for_selector('#enreg')
@@ -52,11 +50,13 @@ with sync_playwright() as p:
     # semaine 2 ouverte le samedi, conseil de charge, record, 3 jours de suite
     jour('2027-01-08',[0,1]);assert g.is_disabled('[aria-label="Semaine suivante"]')
     jour('2027-01-09',[0,1]);assert '11 janvier' in g.inner_text('.sem')
-    jour('2027-01-13',[0,1]);noter('2027-01-11');g.fill('#c-s0','9');g.fill('#c-s0s','41');assert '9:41' in fin()
+    jour('2027-01-13',[0,1]);noter('2027-01-11');g.fill('#c-s0','9');g.fill('#c-s0s','41');g.fill('#c-w0_4k','30');assert '9:41' in fin()
     noter('2027-01-12');g.click('[data-a=detail]');g.fill('#c-f4k0','30');g.fill('#c-f4k1','32,5');fin()
     ouvre('2027-01-13');assert '80\u00a0kg' in vue();g.click('.bas [data-v=noter]');shot('8');g.click('[data-a=mettre]');t=fin();print('MER2',t);assert 'Record' in t and '3 jours de suite' in t
     jour('2027-01-14',[0,1]);assert '3 jours de suite' in vue();shot('9',False);g.click('.mot [data-a=recup]');g.click('[data-a=fini]');assert 'Jour de récup' in vue()
     jour('2027-01-28',[2,3]);noter('2027-01-26');shot('10');g.fill('#c-f3k','45');g.fill('#c-f6r','9');g.fill('#c-s0','4');g.fill('#c-s0s','30');t=fin();print('GRACE',t)
+    jour('2027-01-22',[2]);ouvre('2027-01-22');g.click('.bas [data-v=noter]');g.wait_for_selector('#enreg');assert 'Comme la dernière fois : 30' in vue();shot('derniere');g.click('.puce:has-text("Comme la dernière")');assert '30' in [g.input_value(f'#{e.get_attribute("id")}') for e in g.query_selector_all('main input[id$=k]')]
+    jour('2027-01-28',[2,3])
     noter('2027-01-28');shot('11');g.check('#c-s0c');fin()
     for d in('18','11','4'):g.click('[aria-label="Semaine précédente"]');assert g.inner_text('.sem b').startswith(d+' janvier')
     ouvre('2027-01-08');g.click('.bas [data-v=noter]');assert g.input_value('#c-f4k')=='90'
