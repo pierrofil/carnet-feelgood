@@ -37,9 +37,9 @@ with sync_playwright() as p:
     g.click('[data-a=aller][data-v=semaine].bt');g.wait_for_selector('.rien');assert 'Note tes records' not in vue()
     jour('2027-01-04',[0]);assert 'Renfo' in vue() and 'Back squat' not in vue();shot('lundi');noter('2027-01-04');g.fill('#c-s0','6');g.fill('#c-s0s','5');assert g.input_value('#c-w0_3r')=='72'
     g.fill('#c-f5k','16');g.fill('#c-f5r','10');shot('3');t=fin();print('LUN',t);assert '2\u202f544' in t   # 72*22 + 16*10*3 tours*2 côtés
-    # deux valeurs : hommes / femmes, pour les poids et les calories ; 70 % de 48,6 kg = 35 kg
+    # deux valeurs : hommes / femmes, pour les poids et les calories ; 70 % de 48,6 kg = 34 kg, arrondi proposé à 35
     jour('2027-01-05',[0]);g.click('[data-a=reglages]');g.click('[data-a=ref][data-v=b]');shot('reglages',False);g.click('dialog [data-a=fermer]')
-    ouvre('2027-01-05');assert '9 Cal ergo' in vue() and '35\u00a0kg' in vue() and '12/9' not in vue();g.click('.bas [data-v=noter]');g.wait_for_selector('#enreg');assert g.input_value('#c-f4k')=='35'
+    ouvre('2027-01-05');assert '9 Cal ergo' in vue() and '34\u00a0kg' in vue() and 'ou 35' in vue() and '12/9' not in vue();g.click('.bas [data-v=noter]');g.wait_for_selector('#enreg');assert g.input_value('#c-f4k')=='34';shot('kilo');g.click('.puce:has-text("Arrondir à 35")');assert g.input_value('#c-f4k')=='35' and 'Mettre 34' in vue();g.click('.puce:has-text("Mettre 34")');assert g.input_value('#c-f4k')=='34'
     g.click('nav [data-v=semaine]');g.wait_for_selector('.cartes');g.click('[data-a=reglages]');g.click('[data-a=ref][data-v=h]');g.click('dialog [data-a=fermer]')
     # mercredi : la charge est écrite toute seule (75 % de 100)
     jour('2027-01-06',[0]);ouvre('2027-01-06');assert h1()=='Back squat' and '75\u00a0kg' in vue() and '22\u00a0kg' in vue();shot('2');g.click('.bas [data-v=noter]');g.wait_for_selector('#enreg');assert g.input_value('#c-f4k')=='75';shot('auto')
@@ -58,7 +58,7 @@ with sync_playwright() as p:
     jour('2027-01-09',[0,1]);assert g.is_disabled('[aria-label="Semaine suivante"]') and 'lundi' in vue() and 'Deadlift' in vue()
     jour('2027-01-11',[0,1]);noter('2027-01-11');g.fill('#c-s0','9');g.fill('#c-s0s','41');g.fill('#c-w0_4k','30');assert '9:41' in fin()
     jour('2027-01-12',[0,1]);noter('2027-01-12');g.click('[data-a=detail]');g.fill('#c-f4k0','30');g.fill('#c-f4k1','32,5');fin()
-    jour('2027-01-13',[0,1]);ouvre('2027-01-13');assert '87,5\u00a0kg' in vue();g.click('.bas [data-v=noter]');g.wait_for_selector('#enreg');g.fill('#c-f4k','112,5');shot('8');t=fin();print('MER2',t);assert 'Record' in t and 'avant 110' in t and '3 jours de suite' in t
+    jour('2027-01-13',[0,1]);ouvre('2027-01-13');assert '88\u00a0kg' in vue();g.click('.bas [data-v=noter]');g.wait_for_selector('#enreg');g.fill('#c-f4k','112,5');shot('8');t=fin();print('MER2',t);assert 'Record' in t and 'avant 110' in t and '3 jours de suite' in t
     # sans record : conseil d'après la dernière fois (90 kg à 70 %)
     jour('2027-01-14',[0,1]);assert '3 jours de suite' in vue();shot('9',False);g.click('.mot [data-a=recup]');g.click('[data-a=fini]');assert 'Jour de récup' in vue()
     jour('2027-01-15',[0,1]);noter('2027-01-15');assert 'Mettre 90' in vue()
