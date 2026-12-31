@@ -1,0 +1,169 @@
+{
+ "maj": "2027-01-01",
+ "semaines": [
+  {
+   "nom": "Essai 1",
+   "theme": "",
+   "jours": [
+    {
+     "d": "2027-01-04",
+     "hyrox": false,
+     "act": "2 Rounds :\n10 Alt. world greatest stretch\n10 Scap push up\n10 KB good morning\n30sec Hollow hold",
+     "force": "Renfo DB / KB\n\n40sec On / 20sec Off\nx 3 tours (12')\n\n1 : Goblet split squat droite\n2 : Goblet split squat gauche\n3 : DB floor press + glute bridge\n4 : 2KB gorilla row\n\nTempo 3sec descente - RPE 7",
+     "wod": "AMRAP 14'\n\n40 DU\n12 Alt. DB snatch @22/15kg\n10 Burpees over DB\n14 V-up\n\nObjectif : 6 rounds et +"
+    },
+    {
+     "d": "2027-01-05",
+     "hyrox": false,
+     "act": "2 Rounds :\n10 Band pull apart\n10 Scap pull up\n6 / bras KB Z press léger\n10 Crab opener",
+     "force": "Strict press + Strict pull up\n\nEvery 2'30 x 5 sets\n\n5 Strict press @70%\n5 Strict pull up\n(option élastique)",
+     "wod": "AMRAP 16' - Teams 2\n(1 round chacun)\n\n12/9 Cal ergo\n9 Hang power clean @50/35kg\n6 Burpees over bar"
+    },
+    {
+     "d": "2027-01-06",
+     "hyrox": false,
+     "act": "2 Rounds :\n30sec / jambe ankle rocks\n10 Cossack squat\n10 Glute bridge\n5 Goblet squat pause 5sec en bas",
+     "force": "Back squat\n\nEvery 2'30 x 5 sets\n\n5 Reps @75%",
+     "wod": "AMRAP 12'\n\n5 Power clean @70/47,5kg\n10 Hand release push up\n50m 2DB farmer carry @22/15kg\n\nBarre lourde, séries propres"
+    },
+    {
+     "d": "2027-01-07",
+     "hyrox": true,
+     "act": "Warm-up EMOM 8' (2 tours)\n1 : 10 Cossack squat\n2 : 8 Inchworm\n3 : 10 Skater jumps\n4 : 40sec Shuttle run cool",
+     "force": "",
+     "wod": "WORKOUT - Endurance de force\n4 Ateliers - 6 pers / atelier\n8' On / 2' Off - RPE 7\n\nA) Max distance Row / Ski (3 + 3)\n\nB) Sleds - par 2, I go you go\n20m Sled push @150/100\n20m Sled pull @100/70\n\nC) AMRAP\n200m Shuttle run\n20 Wall ball @9/6\n\nD) AMRAP\n40m Farmer carry @2x24/16\n20m Walking lunge plate @20/10\n10m Burpees broad jump"
+    },
+    {
+     "d": "2027-01-08",
+     "hyrox": false,
+     "act": "2 Rounds :\n10 Cat cow\n10 KB RDL tempo 3sec\n10 Bird dog\n10 Scap pull up",
+     "force": "Deadlift\n\nEvery 2'30 x 5 sets\n\n5 Reps @70%\nTempo 3sec descente",
+     "wod": "EMOM 20' (5 tours)\n4 pers / poste\n\n1 : 15/12 Cal ergo\n2 : 15 Wall ball @9/6kg\n3 : 10 T2B\n4 : 8 Burpees box jump over"
+    }
+   ]
+  },
+  {
+   "nom": "Essai 2",
+   "theme": "",
+   "jours": [
+    {
+     "d": "2027-01-11",
+     "hyrox": false,
+     "act": "2 Rounds :\n10 Alt. world greatest stretch\n10 Scap push up\n10 KB good morning\n30sec Hollow hold",
+     "force": "Renfo DB / KB\n\n40sec On / 20sec Off\nx 3 tours (12')\n\n1 : Goblet split squat droite\n2 : Goblet split squat gauche\n3 : DB floor press + glute bridge\n4 : 2KB gorilla row\n\nTempo 3sec descente - RPE 7",
+     "wod": "For Time\n\n21 - 15 - 9\n\nThruster @40/30kg\nBurpees\n\nCap : 12'"
+    },
+    {
+     "d": "2027-01-12",
+     "hyrox": false,
+     "act": "2 Rounds :\n10 Band pull apart\n10 Scap pull up\n6 / bras KB Z press léger\n10 Crab opener",
+     "force": "Strict press + Strict pull up\n\nEvery 2'30 x 5 sets\n\n4 Strict press @75%\n4 Strict pull up lestés",
+     "wod": "Every 4' x 3 Rounds\n\n10 Power snatch @40/30kg\n8 Box jump over @60/50cm\n\nScore = round le + lent"
+    },
+    {
+     "d": "2027-01-13",
+     "hyrox": false,
+     "act": "2 Rounds :\n30sec / jambe ankle rocks\n10 Cossack squat\n10 Glute bridge\n5 Goblet squat pause 5sec en bas",
+     "force": "Back squat\n\nEvery 2'30 x 5 sets\n\n6 Reps @80%",
+     "wod": "Every 2' x 5 sets\n\n1 Complexe @60 à 70% :\n2 Power clean\n1 Push jerk\n\n+ 6 Burpees over bar"
+    },
+    {
+     "d": "2027-01-14",
+     "hyrox": true,
+     "act": "Warm-up EMOM 8' (2 tours)\n1 : 10 Cossack squat\n2 : 8 Inchworm\n3 : 10 Skater jumps\n4 : 40sec Shuttle run cool",
+     "force": "",
+     "wod": "WORKOUT - Endurance de force\n4 Ateliers - 6 pers / atelier\n8' On / 2' Off - RPE 7\n\nA) Max distance Row / Ski (3 + 3)\n\nB) Sleds - par 2, I go you go\n20m Sled push @150/100\n20m Sled pull @100/70\n\nC) AMRAP\n200m Shuttle run\n20 Wall ball @9/6\n\nD) AMRAP\n40m Farmer carry @2x24/16\n20m Walking lunge plate @20/10\n10m Burpees broad jump"
+    },
+    {
+     "d": "2027-01-15",
+     "hyrox": false,
+     "act": "2 Rounds :\n10 Cat cow\n10 KB RDL tempo 3sec\n10 Bird dog\n10 Scap pull up",
+     "force": "Deadlift\n\nEvery 2'30 x 5 sets\n\n5 Reps @70%\nTempo 3sec descente",
+     "wod": "3 Rounds For Time\n\n10 HSPU (option : pike push up)\n40 DU\n\nCap : 10'"
+    }
+   ]
+  },
+  {
+   "nom": "Essai 3",
+   "theme": "",
+   "jours": [
+    {
+     "d": "2027-01-18",
+     "hyrox": false,
+     "act": "2 Rounds :\n10 Alt. world greatest stretch\n10 Scap push up\n10 KB good morning\n30sec Hollow hold",
+     "force": "Renfo DB / KB\n\n40sec On / 20sec Off\nx 3 tours (12')\n\n1 : Goblet split squat droite\n2 : Goblet split squat gauche\n3 : DB floor press + glute bridge\n4 : 2KB gorilla row\n\nTempo 3sec descente - RPE 7",
+     "wod": "4 Rounds : 2' On / 1' Off\n\n10 DB thruster @22/15kg\nMax DU\n\nScore = total DU"
+    },
+    {
+     "d": "2027-01-19",
+     "hyrox": false,
+     "act": "2 Rounds :\n10 Band pull apart\n10 Scap pull up\n6 / bras KB Z press léger\n10 Crab opener",
+     "force": "Strict press + Strict pull up\n\nEvery 2'30 x 5 sets\n\n5 Strict press @70%\n5 Strict pull up\n(option élastique)",
+     "wod": "For Time - Teams 2\n(partage libre)\n\n60 Alt. DB snatch @22/15kg\n40m DB OH walking lunge\nCap : 18'"
+    },
+    {
+     "d": "2027-01-20",
+     "hyrox": false,
+     "act": "2 Rounds :\n30sec / jambe ankle rocks\n10 Cossack squat\n10 Glute bridge\n5 Goblet squat pause 5sec en bas",
+     "force": "Back squat\n\nEvery 2'30 x 5 sets\n\n5 Reps @75%",
+     "wod": "AMRAP 12'\n\n5 Power clean @70/47,5kg\n10 Hand release push up\n50m 2DB farmer carry @22/15kg\n\nBarre lourde, séries propres"
+    },
+    {
+     "d": "2027-01-21",
+     "hyrox": true,
+     "act": "Warm-up EMOM 8' (2 tours)\n1 : 10 Cossack squat\n2 : 8 Inchworm\n3 : 10 Skater jumps\n4 : 40sec Shuttle run cool",
+     "force": "",
+     "wod": "WORKOUT - Endurance de force\n4 Ateliers - 6 pers / atelier\n8' On / 2' Off - RPE 7\n\nA) Max distance Row / Ski (3 + 3)\n\nB) Sleds - par 2, I go you go\n20m Sled push @150/100\n20m Sled pull @100/70\n\nC) AMRAP\n200m Shuttle run\n20 Wall ball @9/6\n\nD) AMRAP\n40m Farmer carry @2x24/16\n20m Walking lunge plate @20/10\n10m Burpees broad jump"
+    },
+    {
+     "d": "2027-01-22",
+     "hyrox": false,
+     "act": "2 Rounds :\n10 Cat cow\n10 KB RDL tempo 3sec\n10 Bird dog\n10 Scap pull up",
+     "force": "Deadlift\n\nEvery 2'30 x 5 sets\n\n5 Reps @70%\nTempo 3sec descente",
+     "wod": "2x AMRAP 6' - Rest 2' - Switch\n\nA)\n12/9 Cal ergo\n10 Wall ball @9/6kg\n\nB)\n10 Thruster @40/30kg\n20 DU"
+    }
+   ]
+  },
+  {
+   "nom": "Essai 4",
+   "theme": "",
+   "jours": [
+    {
+     "d": "2027-01-25",
+     "hyrox": false,
+     "act": "2 Rounds :\n10 Alt. world greatest stretch\n10 Scap push up\n10 KB good morning\n30sec Hollow hold",
+     "force": "Renfo DB / KB\n\n40sec On / 20sec Off\nx 3 tours (12')\n\n1 : Goblet split squat droite\n2 : Goblet split squat gauche\n3 : DB floor press + glute bridge\n4 : 2KB gorilla row\n\nTempo 3sec descente - RPE 7",
+     "wod": "AMRAP 12' - Teams 2\n\n20 Alt. DB clean & jerk @22/15kg\n(partage)\n30 Medball sit up @9/6kg"
+    },
+    {
+     "d": "2027-01-26",
+     "hyrox": false,
+     "act": "2 Rounds :\n10 Band pull apart\n10 Scap pull up\n6 / bras KB Z press léger\n10 Crab opener",
+     "force": "TEST\n\nStrict press\n3RM en 9'\n\npuis\n1x Max strict pull up",
+     "wod": "Benchmark - GRACE\n\nFor Time\n\n30 Clean & jerk @60/40kg\n\nCap : 9'"
+    },
+    {
+     "d": "2027-01-27",
+     "hyrox": false,
+     "act": "2 Rounds :\n30sec / jambe ankle rocks\n10 Cossack squat\n10 Glute bridge\n5 Goblet squat pause 5sec en bas",
+     "force": "TEST\n\nBack squat\n3RM en 11'",
+     "wod": "AMRAP 12'\n\n5 Power clean @70/47,5kg\n10 Hand release push up\n50m 2DB farmer carry @22/15kg\n\nBarre lourde, séries propres"
+    },
+    {
+     "d": "2027-01-28",
+     "hyrox": true,
+     "act": "Warm-up EMOM 8' (2 tours)\n1 : 10 Cossack squat\n2 : 8 Inchworm\n3 : 10 Skater jumps\n4 : 40sec Shuttle run cool",
+     "force": "",
+     "wod": "WORKOUT - Simulation\nTeams 2 - For Time - Cap : 30'\n\n1 : 500m Ski\n2 : 20m Sled push @150/100\n3 : 40m Farmer carry @2x24/16\n4 : 30 Wall ball @9/6"
+    },
+    {
+     "d": "2027-01-29",
+     "hyrox": false,
+     "act": "2 Rounds :\n10 Cat cow\n10 KB RDL tempo 3sec\n10 Bird dog\n10 Scap pull up",
+     "force": "TEST\n\nDeadlift\n3RM en 11'",
+     "wod": "For Time - Teams 2\n(partage libre)\n\n60 STOH @43/30kg\n30 Front rack lunges\n\nCap : 15'"
+    }
+   ]
+  }
+ ]
+}

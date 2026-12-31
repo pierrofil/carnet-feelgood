@@ -1,5 +1,22 @@
 # Carnet Feelgood
-Carnet de charges des cours WOD et HYROX. Une page web installable, sans compte ni serveur : les données restent sur le téléphone.
+Carnet de charges des cours WOD et HYROX : https://pierrofil.github.io/carnet-feelgood/ (publié depuis `main`).
+Une page web installable, sans compte ni serveur : les données restent sur le téléphone.
 
-- `programme.json` : la semaine en ligne (et la précédente). Les semaines suivantes n'y sont jamais.
-- `outils/excel_vers_programme.py classeur.xlsx programme.json AAAA-MM-JJ` : prépare la semaine de cette date depuis l'Excel.
+## Fichiers
+- `index.html` : styles et structure. `appli.js` : écrans, saisie, trophées, sauvegarde. `lecture.js` : lit le texte du coach et en tire charges, répétitions et score.
+- `programme.json` : la semaine en ligne et la précédente. Les suivantes n'y sont jamais.
+- `sw.js` : fonctionnement sans connexion. `outils/version.py` y change le nom du cache.
+- `outils/verifier.js LUNDI` : contrôle le programme avant mise en ligne.
+- `outils/excel_vers_programme.py classeur.xlsx programme.json AAAA-MM-JJ` : prépare la semaine depuis un fichier Excel.
+- `outils/tests/essai.py` : rejoue un mois d'utilisation, avec un programme inventé.
+
+## Changer l'appli
+1. Modifier, ajouter un test pour chaque nouveauté, lancer `python3 outils/tests/essai.py` et regarder les captures.
+2. Lancer `python3 outils/version.py`, compléter `JOURNAL.md`.
+
+## Règles
+- Simple avant tout : toucher une séance, la lire, noter ses charges, gagner son trophée. Aucune étape en plus, pas d'explications sur le RPE ni de sources dans l'appli.
+- Données : clé `carnet-feelgood` du stockage local. Toujours relire les anciennes ; un champ nouveau peut manquer. Un trophée gagné ne se perd pas.
+- Aucun trophée ni rappel ne pousse à s'entraîner tous les jours ; le repos est valorisé.
+- Français simple, tutoiement. Couleurs et logo de la salle.
+- Dépôt public : aucun nom de personne, aucune donnée personnelle, ni notes coach, ni semaines à venir.
