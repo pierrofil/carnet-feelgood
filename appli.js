@@ -37,8 +37,9 @@ let ecran = 'semaine', date = null, sem = 0, segment = 'mv';
 const toutes = () => PROG.semaines.flatMap(s => s.jours);
 const seance = d => toutes().find(j => j.d === d) || DB.seances[d]?.src;
 const semaineDe = d => PROG.semaines.findIndex(s => s.jours.some(j => j.d === d));
-/* La semaine en cours, ou la suivante dès le samedi. Les semaines d'après restent fermées. */
-const semCourante = () => { const n = new Date(), x = new Date(n); if ([0, 6].includes(n.getDay())) x.setDate(x.getDate() + (n.getDay() ? 2 : 1)); const l = lundi(iso(x)), i = PROG.semaines.findIndex(s => lundi(s.jours[0].d) >= l); return i < 0 ? PROG.semaines.length - 1 : i; };
+/* Une séance n'apparaît que le jour même : avant, l'appli n'en montre rien, pas même le titre. */
+const visible = d => d <= iso(new Date()) || !!DB.seances[d];
+const semCourante = () => { const l = lundi(iso(new Date())), i = PROG.semaines.findIndex(s => lundi(s.jours[0].d) >= l); return i < 0 ? PROG.semaines.length - 1 : i; };
 const pris = d => !!(DB.choix[d] || DB.seances[d]);
 const mesJours = i => (PROG.semaines[i]?.jours || []).filter(j => pris(j.d));
 const ouverte = i => { const c = semCourante(); return i >= 0 && (i === c || i === c - 1 || (i < c && mesJours(i).length > 0)); };
@@ -49,8 +50,10 @@ const choisirJour = () => { sem = Math.max(0, semCourante()); };
 /* Moyenne Epley / Brzycki, la même que dans PAO. */
 const facteur = n => n <= 1 ? 1 : ((1 + n / 30) + 1 / (1.0278 - 0.0278 * n)) / 2;
 const listeSeances = () => Object.entries(DB.seances).map(([id, s]) => ({ id, ...s })).sort((a, b) => a.d.localeCompare(b.d) || a.id.localeCompare(b.id));
+const recordNote = mv => { const k = Object.keys(DB.max).find(x => x.toLowerCase() === mv.toLowerCase()), m = k && DB.max[k]; return m ? { k: m.k || m.kg, r: m.r || 1, kg: m.kg, d: m.d, d0: m.d0 || m.d } : null; };
+const noterRecord = (mv, k, r) => { const c = Object.keys(DB.max).find(x => x.toLowerCase() === mv.toLowerCase()) || mv, a = iso(new Date()); if (!k) delete DB.max[c]; else { r = Math.min(Math.max(Math.round(r) || 1, 1), 10); DB.max[c] = { k, r, kg: k * facteur(r), d: a, d0: DB.max[c]?.d0 || DB.max[c]?.d || a }; } garder(); };
 const maxDe = (mv, avant) => {
-  let r = null; const m = DB.max[mv]; if (m && (!avant || m.d <= avant)) r = { kg: m.kg, d: m.d, src: 'max' };
+  let r = null; const m = recordNote(mv); if (m) r = { kg: m.kg, d: m.d, src: 'max' };
   listeSeances().forEach(s => { if (avant && s.d >= avant) return; s.w.forEach(w => { if (w.mv === mv && w.rm && w.top && (!r || s.d >= r.d)) r = { kg: w.top * facteur(w.rm), d: s.d, src: 'test' }; }); });
   return r;
 };
@@ -59,8 +62,8 @@ const arrondi = k => Math.round(k / 2.5) * 2.5;
 const conseil = (o, d) => {
   if (o.rm) { const x = derniere(o.mv, d, () => true); return x ? { t: `Ton dernier travail : ${kgT(x.top)}${x.par ? ' × ' + x.par : ''}` } : null; }
   const der = derniere(o.mv, d, w => o.pct ? w.pct : !w.rm), m = maxDe(o.mv, d); let kg = null, t = '';
-  if (o.pct && m) { kg = arrondi(m.kg * o.pct / 100); t = `${o.pct} % de ton max : ${kgT(kg)}`; }
-  else if (o.pct && der && der.pct) { kg = arrondi(der.top / der.pct * o.pct); t = `La dernière fois : ${kgT(der.top)} à ${der.pct} %. Aujourd’hui, ça ferait ${kgT(kg)}`; }
+  if (o.pct && m) { const b = o.base ? m.kg / facteur(o.base) : m.kg; kg = arrondi(b * o.pct / 100); return { kg, kg2: o.pct2 > o.pct ? arrondi(b * o.pct2 / 100) : null, src: 'max', t: `${o.pct}${o.pct2 > o.pct ? ' à ' + o.pct2 : ''} % de ton record` }; }
+  if (o.pct && der && der.pct) { kg = arrondi(der.top / der.pct * o.pct); t = `La dernière fois : ${kgT(der.top)} à ${der.pct} %. Aujourd’hui, ça ferait ${kgT(kg)}`; }
   else if (der) { kg = der.top; t = `La dernière fois : ${kgT(der.top)}`; }
   return kg ? { kg, t } : null;
 };
@@ -74,7 +77,10 @@ const defN = (o, f, k) => f[k + 'n'] ? +f[k + 'n'] : (o.n || 1);
 const toursDe = (sec, f, i) => sec.tours || (sec.score?.type === 'tours' ? nombre(f[`s${i}`]) : sec.score?.type === 'temps' || sec.score?.type === 'nombre' ? 1 : null);
 const repsAuto = (o, sec, f, i) => { if (o.reps == null || o.libre) return null; const t = toursDe(sec, f, i); return t == null ? null : Math.round(o.reps * t * (o.moitie ? 0.5 : 1)); };
 /* Le texte est déjà lu pour un homme ou une femme : il ne reste qu'une charge. */
-const refKg = o => o.kg ? o.kg[0] : null;
+const refKg = o => o.kg ? o.kg[0] : refPct(o);
+const refPct = o => { const m = o.pct && !o.kg && !o.detail && maxDe(o.mv); return m ? arrondi(m.kg * o.pct / 100) : null; };
+/* Force : avec un record noté, la charge du pourcentage s'écrit toute seule. */
+const prefForce = (o, d, f, k) => { if (!o.pct || o.rm || o.max || o.tours || f[k + 'x'] === '1') return null; const c = conseil(o, d); return c?.src === 'max' ? c.kg : null; };
 /* La charge que la personne a vraiment prise la dernière fois sur ce mouvement : elle choisit elle-même ses variantes. */
 const maDerniere = (o, d) => { let r = null; listeSeances().forEach(q => { if (q.d < d) q.w.forEach(w => { if (w.mv === o.mv && w.wod && w.top) r = w.top; }); }); return r && r !== refKg(o) ? r : null; };
 const val = (f, k, def) => f[k] !== undefined ? nombre(f[k]) : def;
@@ -87,7 +93,7 @@ function calcul(d) {
     if (o.max) { const r = val(f, k + 'r', null); if (r) w.push({ mv: 'Max ' + o.mv.toLowerCase(), reps: r, maxi: true }); return; }
     const n = defN(o, f, k), sets = (o.tours || (o.rm ? 1 : F.sets)) * (o.cotes || 1);
     let series = []; for (let s = 0; s < sets; s++) { const v = nombre(f[`${k}k${s}`]); if (v) series.push(v); }
-    const kg = nombre(f[k + 'k']); if (!series.length && kg) series = Array(sets).fill(kg); if (!series.length) return;
+    const kg = val(f, k + 'k', f.fait ? prefForce(o, d, f, k) : null); if (!series.length && kg) series = Array(sets).fill(kg); if (!series.length) return;
     const r = val(f, k + 'r', o.tours ? null : o.reps);
     w.push({ mv: o.mv, top: Math.max(...series), n, reps: r ? r * series.length : 0, par: r || null, pct: o.pct || null, rm: o.rm || null, ton: o.lest || !r ? 0 : series.reduce((a, b) => a + b, 0) * r * n });
   });
@@ -116,6 +122,7 @@ function bilan(L = listeSeances()) {
   const ok = (id, d) => { if (!R.at[id]) R.at[id] = d; };
   L.forEach(s => {
     R.ton += s.ton || 0; OBJ.forEach(o => R.ton >= o[2] && ok('o' + o[1], s.d));
+    Object.keys(DB.max).forEach(mv => { const m = recordNote(mv); if (m.d0 <= s.d && m.k > (best[mv] || 0)) best[mv] = m.k; });
     const vus = {}; s.w.forEach(w => { const v = w.maxi ? w.reps : w.top; if (v && v > (vus[w.mv]?.v || 0)) vus[w.mv] = { v, maxi: w.maxi }; });
     Object.entries(vus).forEach(([mv, { v, maxi }]) => { if (best[mv] && v > best[mv]) R.rec.push({ mv, v, de: best[mv], d: s.d, id: s.id, maxi }); if (!best[mv] || v > best[mv]) best[mv] = v; });
     [1, 5, 10, 25, 50].forEach(n => R.rec.length >= n && ok('r' + n, s.d));
@@ -151,7 +158,7 @@ const LOGO = $('#tete .haut').innerHTML;
 const ROUE = '<button class="rond" data-a="reglages" aria-label="Réglages"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button>';
 const tete = h => { $('#tete .in').innerHTML = `<div class="haut">${LOGO}${ROUE}</div>${h}`; };
 const ICO = { semaine: '<path d="M2 12h20M6 7v10M3.5 9v6M18 7v10M20.500 9v6"/>', charges: '<path d="M4 20V13M10 20V9M16 20V5M22 20H2"/>', trophees: '<path d="M8 4h8v6a4 4 0 0 1-8 0zM8 6H4c0 3 1.500 5 4 5M16 6h4c0 3-1.500 5-4 5M12 14v4M8 20h8"/>' };
-const nav = () => { $('#nav').innerHTML = [['semaine', 'Séances'], ['charges', 'Mes charges'], ['trophees', 'Trophées']].map(([k, t]) => `<button data-a="aller" data-v="${k}" ${(ecran === k || (k === 'semaine' && /plan|noter/.test(ecran))) ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[k]}</svg>${t}</button>`).join(''); };
+const nav = () => { $('#nav').innerHTML = [['semaine', 'Séances'], ['charges', 'Mes charges'], ['trophees', 'Trophées']].map(([k, t]) => `<button data-a="aller" data-v="${k}" ${(ecran === k || (k === 'semaine' && /plan|noter/.test(ecran)) || (k === 'charges' && ecran === 'records')) ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[k]}</svg>${t}</button>`).join(''); };
 
 const inp = (k, v, ph, mode = 'decimal') => `<input id="c-${k}" data-k="${k}" inputmode="${mode}" autocomplete="off" value="${esc(v ?? '')}" placeholder="${esc(ph ?? '')}">`;
 const jourC = d => cap1(dateFr(d, { weekday: 'long' }));
@@ -175,29 +182,36 @@ function eSemaine() {
     tete('<div class="tete"><h1>Ma semaine</h1></div>');
     return `<div class="vide-bloc"><h2>${etat === 'erreur' ? 'Programme introuvable' : 'Chargement'}</h2><p>${etat === 'erreur' ? 'Vérifie ta connexion, puis réessaie. Tes charges sont toujours là.' : 'Les séances de la salle arrivent.'}</p>${etat === 'erreur' ? '<button class="bt vide" data-a="recharger">Réessayer</button>' : ''}</div>`;
   }
-  const s = PROG.semaines[sem], av = voisine(-1), ap = voisine(1), a = iso(new Date()), l = lundi(s.jours[0].d), courante = lundi(a) === l;
-  tete(`<div class="sem"><button data-a="sem" data-v="${av}" aria-label="Semaine précédente" ${av == null ? 'disabled' : ''}>‹</button><div><b>${dateFr(s.jours[0].d, { day: 'numeric', month: 'long' })} au ${dateFr(s.jours[s.jours.length - 1].d, { day: 'numeric', month: 'long' })}</b></div><button data-a="sem" data-v="${ap}" aria-label="Semaine suivante" ${ap == null ? 'disabled' : ''}>›</button></div>
-   <div class="tete"><h1>${courante || sem !== semCourante() ? 'Quelle séance ?' : 'La semaine qui vient'}</h1></div>
+  const s = PROG.semaines[sem], a = iso(new Date()), passee = sem < semCourante(), l = passee ? lundi(s.jours[0].d) : lundi(a), av = voisine(-1), ap = voisine(1);
+  tete(`<div class="sem"><button data-a="sem" data-v="${av}" aria-label="Semaine précédente" ${av == null ? 'disabled' : ''}>‹</button><div><b>${passee ? 'Semaine passée' : 'Cette semaine'}</b></div><button data-a="sem" data-v="${ap}" aria-label="Semaine suivante" ${ap == null ? 'disabled' : ''}>›</button></div>
+   <div class="tete"><h1>${passee ? 'Semaine du ' + dateFr(l, { day: 'numeric', month: 'long' }) : cap1(dateFr(a))}</h1></div>
    <div class="pts" role="img" aria-label="Séances et repos de la semaine">${[0, 1, 2, 3, 4, 5, 6].map(i => { const d = lendemain(l, i); return `<span class="${DB.seances[d] ? 'ok' : DB.recup[d] ? 'zz' : ''} ${d === a ? 'auj' : ''}">${'LMMJVSD'[i]}<i></i></span>`; }).join('')}</div>`);
-  const libre = lendemain(l, 0) <= a;
-  return `${sem === semCourante() || courante ? rappel() : ''}<div class="cartes">${s.jours.map(j => { const S = lire(j.d), q = DB.seances[j.d], c = DB.choix[j.d]; return `<button data-a="ouvrir" data-v="${j.d}" class="${q ? 'fait' : ''} ${j.d === a ? 'auj' : ''}"><span>${jourC(j.d)}${j.d === a ? ', aujourd’hui' : ''}</span><strong>${esc(titreJour(S))}</strong><em>${q ? (q.ton ? tonnes(q.ton) + ' soulevés' : 'Séance notée') : c && j.d >= a ? 'J’y serai' : esc(j.hyrox ? S.wod?.nom || '' : S.force?.test ? 'Test, puis WOD' : S.force && S.wod ? 'Force, puis WOD' : 'WOD')}</em></button>`; }).join('')}</div>
-   ${libre ? `<button class="bt vide" data-a="fRecup" style="margin-top:18px">Noter un jour de récup</button>` : ''}`;
+  const carte = j => { const S = lire(j.d), q = DB.seances[j.d]; return `<button data-a="ouvrir" data-v="${j.d}" class="${q ? 'fait' : ''} ${j.d === a ? 'auj' : ''}"><span>${j.d === a ? 'Aujourd’hui' : jourC(j.d)}</span><strong>${esc(titreJour(S))}</strong><em>${q ? (q.ton ? tonnes(q.ton) + ' soulevés' : 'Séance notée') : esc(j.hyrox ? S.wod?.nom || '' : S.force?.test ? 'Test, puis WOD' : S.force && S.wod ? 'Force, puis WOD' : 'WOD')}</em></button>`; };
+  const auj = passee ? null : s.jours.find(j => j.d === a), avant = s.jours.filter(j => j.d !== a && visible(j.d)).reverse(), suite = toutes().find(j => j.d > a);
+  const quand = suite && (suite.d === lendemain(a, 1) ? 'demain' : dateFr(suite.d, suite.d <= lendemain(a, 6) ? { weekday: 'long' } : { weekday: 'long', day: 'numeric', month: 'long' }));
+  const inviter = !Object.keys(DB.max).length && !DB.sansRec ? `<div class="mot"><b>Note tes records</b><p>Les charges en % s’écriront toutes seules dans tes séances.</p><div class="paire"><button class="bt" data-a="aller" data-v="records">Noter</button><button class="bt vide" data-a="sansRec">Plus tard</button></div></div>` : '';
+  if (passee) return `<div class="cartes">${avant.map(carte).join('')}</div>`;
+  return `${rappel()}${auj ? `<div class="cartes">${carte(auj)}</div>` : `<div class="rien"><h2>Pas de séance aujourd’hui</h2></div>`}
+   <p class="petit" style="margin-top:12px">${quand ? `Prochaine séance : ${quand}. Elle s’affiche le jour même.` : 'La suite arrive bientôt.'}</p>
+   ${inviter}
+   ${avant.length ? `<h2 style="margin-top:30px">Plus tôt cette semaine</h2><div class="cartes" style="margin-top:12px">${avant.map(carte).join('')}</div>` : ''}
+   <button class="bt vide" data-a="fRecup" style="margin-top:22px">Noter un jour de récup</button>`;
 }
 
 /* 2. Le plan de la séance : on lit, rien à remplir */
 function ePlan() {
   const S = lire(date), q = DB.seances[date], a = iso(new Date()), f = champs(date);
-  tete(`<button class="retour" data-a="aller" data-v="semaine">‹ Ma semaine</button><div class="tete"><p>${cap1(dateFr(date))}</p><h1 style="margin-top:4px">${esc(titreJour(S))}</h1></div>`);
+  tete(`<button class="retour" data-a="aller" data-v="semaine">‹ Accueil</button><div class="tete"><p>${cap1(dateFr(date))}</p><h1 style="margin-top:4px">${esc(titreJour(S))}</h1></div>`);
   const F = S.force, W = S.wod;
-  const vf = F ? F.lignes.map((o, i) => { if (F.test ? /^TEST$/.test(o.t) : i === 0) return ''; const c = o.mv && !o.max && !o.rm ? conseil(o, date) : null; return ligneP(o.t, c ? kgT(c.kg) : ''); }).join('') : '';
-  const vw = W ? W.secs.map((sec, i) => `${sec.cle ? `<h3 style="margin:18px 0 6px">${sec.cle}. ${esc(sec.titre || (sec.score?.type === 'tours' ? 'AMRAP' : ''))}</h3>` : ''}${sec.lignes.map((o, j) => i === 0 && j === 0 && /^(WORKOUT|Benchmark)/i.test(o.t) ? '' : o.mv && o.kg ? ligneP(sansRef(o.t), (o.n === 2 && !o.choix ? '2 × ' : '') + kgT(refKg(o))) : ligneP(o.t)).join('')}`).join('') : '';
+  const vf = F ? F.lignes.map((o, i) => { if (F.test ? /^TEST$/.test(o.t) : i === 0) return ''; const c = o.mv && !o.max && !o.rm ? conseil(o, date) : null; return ligneP(o.t, c ? (c.kg2 && c.kg2 !== c.kg ? fr(c.kg) + ' à ' + kgT(c.kg2) : kgT(c.kg)) : '') + (o.pct && !c ? `<button class="mini" data-a="max" data-v="${esc(o.mv)}">Note ton record au ${esc(o.mv.toLowerCase())} pour voir ta charge</button>` : ''); }).join('') : '';
+  const vw = W ? W.secs.map((sec, i) => `${sec.cle ? `<h3 style="margin:18px 0 6px">${sec.cle}. ${esc(sec.titre || (sec.score?.type === 'tours' ? 'AMRAP' : ''))}</h3>` : ''}${sec.lignes.map((o, j) => i === 0 && j === 0 && /^(WORKOUT|Benchmark)/i.test(o.t) ? '' : o.mv && refKg(o) ? ligneP(sansRef(o.t), (o.n === 2 && !o.choix ? '2 × ' : '') + kgT(refKg(o))) : ligneP(o.t)).join('')}`).join('') : '';
   const scores = q?.scores || [];
   return `${q ? `<div class="mot"><b>${q.ton ? tonnes(q.ton) + ' soulevés' : 'Séance notée'}</b>${scores.length ? `<p>${scores.map(x => esc(x.l + ' : ' + scoreTxt(x))).join('<br>')}</p>` : ''}</div>` : ''}
    ${S.act ? `<section style="padding-block:8px"><details><summary>Échauffement</summary><div class="coach" style="padding-bottom:12px">${esc(S.act)}</div></details></section>` : ''}
    ${F ? `<section><h2>${F.test ? 'Test' : 'Force'}</h2><div class="texte">${vf}</div></section>` : ''}
    ${W ? `<section><h2>${S.j.hyrox ? esc(W.nom || 'Workout') : W.ref ? esc(W.ref) : 'WOD'}</h2><div class="texte">${vw}</div></section>` : ''}
-   ${q ? '' : `<button class="lien" data-a="pasVenu" data-v="${date}" style="display:block;margin:0 auto">${date >= a ? 'Finalement, je ne viens pas' : 'Je n’y étais pas'}</button>`}
-   <div class="bas"><button class="bt" data-a="aller" data-v="noter">${q ? 'Corriger mes charges' : date > a ? 'Après la séance : noter mes charges' : 'Noter mes charges'}</button></div>`;
+   ${q ? '' : `<button class="lien" data-a="pasVenu" data-v="${date}" style="display:block;margin:0 auto">Je n’y étais pas</button>`}
+   <div class="bas"><button class="bt" data-a="aller" data-v="noter">${q ? 'Corriger mes charges' : 'Noter mes charges'}</button></div>`;
 }
 
 /* 3. Après la séance : seulement les cases utiles */
@@ -208,11 +222,11 @@ function eNoter() {
   const lf = F ? F.lignes.map((o, i) => {
     if (!o.mv) return ''; const k = 'f' + i;
     if (o.max) return `<div class="g"><label for="c-${k}r">Max ${esc(o.mv.toLowerCase())}</label><span></span>${inp(k + 'r', f[k + 'r'], '', 'numeric')}</div>`;
-    const sets = o.tours || (o.rm ? 1 : F.sets), c = conseil(o, date), det = f[k + 'x'] === '1';
+    const sets = o.tours || (o.rm ? 1 : F.sets), c = conseil(o, date), det = f[k + 'x'] === '1', pf = prefForce(o, date, f, k);
     const rep = o.rm ? `<output>${o.rm}</output>` : inp(k + 'r', f[k + 'r'] ?? o.reps ?? '', o.tours ? '–' : '', 'numeric');
-    return `<div class="g"><label for="c-${k}k${det ? 0 : ''}">${esc(o.mv)}<small>${o.rm ? `Ton ${o.rm}RM` : o.tours ? (o.cotes ? `${sets} tours, des 2 côtés` : `${sets} tours`) : `${sets} séries`}${o.lest ? ', lest' : ''}</small></label>${det ? '<span></span>' : inp(k + 'k', f[k + 'k'], c?.kg ? fr(c.kg) : '')}${rep}</div>
-     ${det ? `<div class="ser">${Array.from({ length: sets }, (_, s) => `<label>Série ${s + 1}${inp(`${k}k${s}`, f[`${k}k${s}`], f[k + 'k'] || '')}</label>`).join('')}</div>` : ''}
-     <div class="sous">${c?.kg && !det && nombre(f[k + 'k']) !== c.kg ? `<button class="puce" data-a="mettre" data-k="${k}k" data-v="${c.kg}">Mettre ${kgT(c.kg)}</button><span class="petit">${esc(c.t.split('. Aujourd')[0])}</span>` : c && !c.kg ? `<span class="petit">${esc(c.t)}</span>` : ''}${nBt(o, f, k)}${sets > 1 && !o.tours ? `<button class="mini" data-a="detail" data-k="${k}x" data-v="${det ? '' : '1'}">${det ? 'Même charge partout' : 'Charges différentes'}</button>` : ''}</div>`;
+    return `<div class="g"><label for="c-${k}k${det ? 0 : ''}">${esc(o.mv)}<small>${o.rm ? `Ton ${o.rm}RM` : o.tours ? (o.cotes ? `${sets} tours, des 2 côtés` : `${sets} tours`) : `${sets} séries`}${o.lest ? ', lest' : ''}</small></label>${det ? '<span></span>' : inp(k + 'k', f[k + 'k'] ?? (pf ? fr(pf) : ''), c?.kg ? fr(c.kg) : '')}${rep}</div>
+     ${det ? `<div class="ser">${Array.from({ length: sets }, (_, s) => `<label>Série ${s + 1}${inp(`${k}k${s}`, f[`${k}k${s}`], f[k + 'k'] || (c?.kg ? fr(c.kg) : ''))}</label>`).join('')}</div>` : ''}
+     <div class="sous">${c?.kg && !det && val(f, k + 'k', pf) !== c.kg ? `<button class="puce" data-a="mettre" data-k="${k}k" data-v="${c.kg}">Mettre ${kgT(c.kg)}</button>` : ''}${c ? `<span class="petit">${esc(c.t.split('. Aujourd')[0])}</span>` : o.pct ? `<button class="mini" data-a="max" data-v="${esc(o.mv)}">Noter mon record</button>` : ''}${nBt(o, f, k)}${sets > 1 && !o.tours ? `<button class="mini" data-a="detail" data-k="${k}x" data-v="${det ? '' : '1'}">${det ? 'Même charge partout' : 'Charges différentes'}</button>` : ''}</div>`;
   }).join('') : '';
   const lw = W ? W.secs.map((sec, i) => {
     const s = sec.score, rows = sec.lignes.map((o, j) => { if (!o.mv) return ''; const k = `w${i}_${j}`, auto = repsAuto(o, sec, f, i), sansR = o.dist || o.unite === 'sled';
@@ -221,22 +235,31 @@ function eNoter() {
     if (!rows && !sc) return '';
     return `${sec.cle ? `<h3 style="margin-top:22px">${sec.cle}. ${esc((sec.titre || (s?.type === 'tours' ? 'AMRAP' : '')).replace(/\s*[-(].*$/, ''))}</h3>` : ''}${sc}${rows ? col + rows : ''}`;
   }).join('') : '';
-  return `${lf ? `<section><h2>${F.test ? 'Test' : 'Force'}</h2>${col}${lf}</section>` : ''}${lw ? `<section><h2>${S.j.hyrox ? 'HYROX' : W.ref ? esc(W.ref) : 'WOD'}</h2>${W.secs.some(q => q.lignes.some(o => o.mv && o.kg)) ? '<p class="petit" style="margin:4px 0 0">Charges du coach déjà remplies. Mets la tienne si tu as pris plus léger ou plus lourd.</p>' : ''}${lw}</section>` : ''}
+  return `${lf ? `<section><h2>${F.test ? 'Test' : 'Force'}</h2>${col}${lf}</section>` : ''}${lw ? `<section><h2>${S.j.hyrox ? 'HYROX' : W.ref ? esc(W.ref) : 'WOD'}</h2>${W.secs.some(q => q.lignes.some(o => o.mv && refKg(o))) ? '<p class="petit" style="margin:4px 0 0">Charges du coach déjà remplies. Mets la tienne si tu as pris plus léger ou plus lourd.</p>' : ''}${lw}</section>` : ''}
    ${DB.seances[date] ? '<button class="lien" data-a="effacer" style="display:block;margin:0 auto">Effacer cette séance</button>' : ''}
    <div class="bas"><p class="petit" id="total"></p><button class="bt" id="enreg" data-a="enregistrer">Terminé</button></div>`;
 }
 const totalLive = () => { const p = $('#total'); if (!p) return; const f = champs(date), t = calcul0(date).ton; p.textContent = t ? `${tonnes(t)} soulevés` : 'Laisse vide ce que tu ne veux pas noter.'; };
 const calcul0 = d => { const f = champs(d), a = f.fait; f.fait = 1; const r = calcul(d); if (a === undefined) delete f.fait; else f.fait = a; return r; };
 
-const mouvements = () => { const M = {}; listeSeances().forEach(s => s.w.forEach(w => { const m = M[w.mv] || (M[w.mv] = { mv: w.mv, maxi: !!w.maxi, h: [] }); if (!w.wod) m.force = 1; m.h.push({ v: w.maxi ? w.reps : w.top, d: s.d, par: w.par, rm: w.rm, pct: w.pct }); })); Object.keys(DB.max).forEach(k => { if (!M[k]) M[k] = { mv: k, h: [] }; }); return Object.values(M).map(m => ({ ...m, best: Math.max(0, ...m.h.map(x => x.v)) }))  .sort((a, b) => (b.force || 0) - (a.force || 0) || b.h.length - a.h.length || a.mv.localeCompare(b.mv)); };
+const LIFTS = ['Back squat', 'Front squat', 'Overhead squat', 'Deadlift', 'Strict press', 'Push press', 'Bench press', 'Power clean', 'Clean & jerk', 'Power snatch', 'Snatch', 'Thruster'];
+function eRecords() {
+  tete(`<button class="retour" data-a="aller" data-v="charges">‹ Mes charges</button><div class="tete"><h1>Mes records</h1><p>Les charges en % s’écrivent toutes seules à partir d’ici</p></div>`);
+  const L = [...LIFTS, ...Object.keys(DB.max).filter(k => !LIFTS.some(x => x.toLowerCase() === k.toLowerCase()))];
+  return `<p style="padding-top:22px">Ta charge la plus lourde, et le nombre de reps. Laisse vide ce que tu ne connais pas.</p><div class="g t"><span></span><span>kg</span><span>reps</span></div>${L.map((mv, i) => { const m = recordNote(mv), x = maxDe(mv); return `<div class="g"><label for="x-${i}k">${esc(mv)}${x?.src === 'test' ? `<small>Dernier test : max estimé ${kgT(Math.round(x.kg))}</small>` : ''}</label><input id="x-${i}k" data-m="${esc(mv)}" inputmode="decimal" autocomplete="off" value="${m ? fr(m.k, 2) : ''}"><input id="x-${i}r" data-m="${esc(mv)}" inputmode="numeric" autocomplete="off" aria-label="Reps au ${esc(mv.toLowerCase())}" value="${m ? m.r : ''}" placeholder="1"></div>`; }).join('')}
+   <button class="lien" data-a="max" data-v="" style="margin-top:14px">Ajouter un autre mouvement</button>
+   <button class="bt" data-a="aller" data-v="semaine" style="margin-top:14px">Terminé</button><p class="petit" style="margin-top:10px;text-align:center">C’est enregistré au fur et à mesure.</p>`;
+}
+const mouvements = () => { const M = {}; listeSeances().forEach(s => s.w.forEach(w => { const m = M[w.mv] || (M[w.mv] = { mv: w.mv, maxi: !!w.maxi, h: [] }); if (!w.wod) m.force = 1; m.h.push({ v: w.maxi ? w.reps : w.top, d: s.d, par: w.par, rm: w.rm, pct: w.pct }); })); return Object.values(M).map(m => ({ ...m, best: Math.max(0, ...m.h.map(x => x.v)) }))  .sort((a, b) => (b.force || 0) - (a.force || 0) || b.h.length - a.h.length || a.mv.localeCompare(b.mv)); };
 const uV = (m, v) => m.maxi ? fr(v) + '\u00a0reps' : kgT(v);
 function eCharges() {
   const M = mouvements(), L = listeSeances().reverse(), R = bilan();
   tete(`<div class="tete"><h1>Mes charges</h1><p>${R.n ? `${R.n} séance${R.n > 1 ? 's' : ''} notée${R.n > 1 ? 's' : ''}, ${R.rec.length} record${R.rec.length > 1 ? 's' : ''}` : 'Ton suivi, mouvement par mouvement'}</p></div>`);
+  const rc = `<button class="bt" data-a="aller" data-v="records" style="margin-top:22px">Mes records${Object.keys(DB.max).length ? ` (${Object.keys(DB.max).length})` : ''}</button>`;
   const aj = '<button class="bt vide" data-a="ajouter" style="margin-top:22px">Ajouter une charge</button>';
-  if (!M.length) return `<div class="vide-bloc"><h2>Rien de noté pour l’instant</h2><p>Enregistre une séance : tes charges se rangent ici toutes seules.</p><button class="bt" data-a="aller" data-v="semaine">Choisir une séance</button>${aj}</div>`;
-  return `<div class="seg"><button data-a="seg" data-v="mv" aria-pressed="${segment === 'mv'}">Mouvements</button><button data-a="seg" data-v="se" aria-pressed="${segment === 'se'}">Séances</button></div>
-  ${segment === 'mv' ? M.map(m => { const der = m.h[m.h.length - 1]; return `<button class="mv" data-a="mouvement" data-v="${esc(m.mv)}"><span><b>${esc(m.mv)}</b><strong>${m.best ? uV(m, m.best) : 'Max ' + kgT(DB.max[m.mv].kg)}</strong></span><span class="petit">${der ? `Dernière fois : ${uV(m, der.v)}, ${dateFr(der.d, { day: 'numeric', month: 'short' })}` : 'Max noté à la main'}</span></button>`; }).join('')
+  if (!M.length) return `${rc}<div class="vide-bloc"><h2>Aucune séance notée</h2><p>Après ta séance, tes charges se rangent ici toutes seules.</p>${aj}</div>`;
+  return `${rc}<div class="seg"><button data-a="seg" data-v="mv" aria-pressed="${segment === 'mv'}">Mouvements</button><button data-a="seg" data-v="se" aria-pressed="${segment === 'se'}">Séances</button></div>
+  ${segment === 'mv' ? M.map(m => { const der = m.h[m.h.length - 1]; return `<button class="mv" data-a="mouvement" data-v="${esc(m.mv)}"><span><b>${esc(m.mv)}</b><strong>${uV(m, m.best)}</strong></span><span class="petit">${der ? `Dernière fois : ${uV(m, der.v)}, ${dateFr(der.d, { day: 'numeric', month: 'short' })}` : 'Max noté à la main'}</span></button>`; }).join('')
     : L.map(s => `<button class="mv" data-a="${s.libre ? 'supprLibre' : 'ouvrir'}" data-v="${esc(s.id)}"><span><b>${esc(s.titre)}</b><strong>${s.ton ? tonnes(s.ton) : ''}</strong></span><span class="petit">${cap1(dateFr(s.d))}${(s.scores || []).map(x => `, ${esc(scoreTxt(x))}`).join('')}</span></button>`).join('')}${aj}`;
 }
 function eTrophees() {
@@ -244,9 +267,9 @@ function eTrophees() {
   tete(`<div class="tete"><div class="gros">${tonnes(R.ton)}</div><p>${R.ton ? `soulevés depuis le début, soit ${esc(compare(R.ton))}` : 'Enregistre une séance pour commencer à compter'}</p>${nx ? `<div class="jauge" role="img" aria-label="${Math.round(p)} % vers ${nx[3]} ${nx[1]}"><i style="width:${Math.max(p, 1.5)}%"></i></div><p>Encore ${tonnes(nx[2] - R.ton)} pour ${esc(nx[3])} ${esc(nx[1])} ${nx[0]}</p>` : ''}</div>`);
   return `<p style="padding-top:22px;font-weight:650">${nb} trophée${nb > 1 ? 's' : ''} sur ${tot}</p>` + TROPHEES.map(([t, n, l]) => `<section style="border:0;padding-bottom:0"><h2>${t}</h2>${n ? `<p class="petit" style="margin-top:4px">${n}</p>` : ''}<div class="tr" style="margin-top:12px">${l.map(([id, e, b, s]) => `<div class="${R.at[id] ? 'ok' : ''}"><em aria-hidden="true">${e}</em><b>${esc(b)}</b><small>${R.at[id] ? 'Gagné le ' + dateFr(R.at[id], { day: 'numeric', month: 'short' }) : esc(s)}</small></div>`).join('')}</div></section>`).join('');
 }
-const ECRANS = { semaine: eSemaine, plan: ePlan, noter: eNoter, charges: eCharges, trophees: eTrophees };
+const ECRANS = { records: eRecords, semaine: eSemaine, plan: ePlan, noter: eNoter, charges: eCharges, trophees: eTrophees };
 function dessiner() {
-  if (/plan|noter/.test(ecran) && !(date && source(date))) ecran = 'semaine';
+  if (/plan|noter/.test(ecran) && !(date && source(date) && visible(date))) ecran = 'semaine';
   $('#vue').innerHTML = ECRANS[ecran](); $('#vue').className = 'in ' + ecran;
   nav(); totalLive();
 }
@@ -261,23 +284,23 @@ const fermer = () => { if (D.open) D.close(); };
 const FERMER = '<button class="bt vide" data-a="fermer">Fermer</button>';
 D.addEventListener('click', e => { if (e.target === D && DB.ref) fermer(); });
 D.addEventListener('cancel', e => { if (!DB.ref) e.preventDefault(); });
-const choixRef = () => `<div class="choix"><button data-a="ref" data-v="h" aria-pressed="${DB.ref === 'h'}"><strong>Homme</strong>22 kg dans 22/15</button><button data-a="ref" data-v="b" aria-pressed="${DB.ref === 'b'}"><strong>Femme</strong>15 kg dans 22/15</button></div>`;
-const accueil = () => ouvrir(`<div class="dlg"><h2>Bienvenue dans ton carnet</h2><p>Touche la séance qui t’intéresse pour la voir. Après, note tes charges : le carnet garde tes records et te donne tes trophées.</p><p>Quand le coach écrit <b>22/15 kg</b>, le premier poids est pour les hommes, le deuxième pour les femmes. Quelles charges veux-tu voir ? Tu pourras toujours noter la tienne.</p>${choixRef()}<p class="petit">Tes charges restent sur ce téléphone. La salle ne les voit pas.</p></div>`);
+const choixRef = () => `<div class="choix">${[['h', 'Homme'], ['b', 'Femme']].map(([v, t]) => `<button data-a="ref" data-v="${v}" aria-pressed="${DB.ref === v}"><strong>${t}</strong></button>`).join('')}</div>`;
+const accueil = () => ouvrir(`<div class="dlg"><h2>Bienvenue dans ton carnet</h2><p>La séance de la salle s’affiche ici le jour même. Après, tu notes tes charges : le carnet garde tes records et te donne tes trophées.</p><p>Pour afficher les bonnes charges, tu es :</p>${choixRef()}<p class="petit">Tes charges restent sur ce téléphone. La salle ne les voit pas.</p></div>`);
 const installee = matchMedia('(display-mode: standalone)').matches || navigator.standalone, cadre = window.top !== window;
 let invite = null; addEventListener('beforeinstallprompt', e => { e.preventDefault(); invite = e; });
-const reglages = () => ouvrir(`<div class="dlg"><h2>Réglages</h2><p>Les charges affichées :</p>${choixRef()}
+const reglages = () => ouvrir(`<div class="dlg"><h2>Réglages</h2><p>Afficher les charges pour :</p>${choixRef()}
   ${installee || cadre ? '' : `<h3 style="margin-top:26px">Mettre le carnet sur mon écran d’accueil</h3>${invite ? '<button class="bt" data-a="installer">Installer le carnet</button>' : '<p>iPhone : ouvre cette page dans Safari, touche Partager, puis « Sur l’écran d’accueil ».<br>Android : ouvre-la dans Chrome, menu ⋮, puis « Installer l’application ».</p>'}`}
   <h3 style="margin-top:26px">Sauvegarde</h3><p>Tes données sont seulement sur ce téléphone. Garde une copie avant d’en changer.</p>
   ${cadre ? '' : '<button class="bt" data-a="fichier">Enregistrer un fichier de sauvegarde</button>'}<button class="bt vide" data-a="copier">Copier ma sauvegarde</button><button class="bt vide" data-a="restaurer">Reprendre une sauvegarde</button>
   ${memoire ? '' : '<p><b>Ce navigateur bloque la mémoire :</b> tes charges seront perdues à la fermeture. Sors de la navigation privée.</p>'}
   <button class="lien" data-a="toutEffacer">Tout effacer</button>${FERMER}</div>`);
-const fMax = mv => ouvrir(`<div class="dlg"><h2>Mon max au ${esc(mv.toLowerCase())}</h2><p>La charge que tu peux soulever une seule fois. Une estimation suffit.</p><label>Charge (kg)<input id="m-kg" inputmode="decimal" autocomplete="off" value="${DB.max[mv] ? fr(DB.max[mv].kg) : ''}"></label><button class="bt" data-a="garderMax" data-v="${esc(mv)}">Enregistrer mon max</button>${FERMER}</div>`);
+const fMax = mv => { const m = mv ? recordNote(mv) : null; ouvrir(`<div class="dlg"><h2>${mv ? `Mon record au ${esc(mv.toLowerCase())}` : 'Un autre record'}</h2>${mv ? '' : '<label>Mouvement<input id="m-mv" autocomplete="off"></label>'}<div class="paire"><label>Charge (kg)<input id="m-kg" inputmode="decimal" autocomplete="off" value="${m ? fr(m.k, 2) : ''}"></label><label>Reps<input id="m-r" inputmode="numeric" autocomplete="off" value="${m ? m.r : 1}"></label></div><button class="bt" data-a="garderMax" data-v="${esc(mv)}">Enregistrer mon record</button>${FERMER}</div>`); };
 const fMouvement = mv => {
   const m = mouvements().find(x => x.mv === mv), mx = maxDe(mv), h = m.h.slice(-12).reverse();
   ouvrir(`<div class="dlg"><h2>${esc(mv)}</h2>${m.best ? `<p>Ta meilleure ${m.maxi ? 'série' : 'charge'} : <b>${uV(m, m.best)}</b></p>` : ''}<div>${h.map(x => `<div class="barre"><span class="petit">${dateFr(x.d, { day: 'numeric', month: 'short' })}</span><i style="width:${m.best ? x.v / m.best * 100 : 0}%"></i><span>${uV(m, x.v)}${x.par ? ' × ' + x.par : ''}</span></div>`).join('')}</div>
-  ${m.maxi ? '' : `<p>${mx ? `Max ${mx.src === 'test' ? 'estimé d’après ton test' : 'noté'} : <b>${kgT(mx.src === 'test' ? Math.round(mx.kg * 2) / 2 : mx.kg)}</b>` : 'Aucun max noté.'}</p><button class="bt vide" data-a="max" data-v="${esc(mv)}">Noter mon max</button>`}${FERMER}</div>`);
+  ${m.maxi ? '' : `<p>${mx ? (mx.src === 'test' ? `Max estimé d’après ton test : <b>${kgT(Math.round(mx.kg))}</b>` : `Record noté : <b>${kgT(recordNote(mv).k)} × ${recordNote(mv).r}</b>`) : 'Aucun record noté.'}</p><button class="bt vide" data-a="max" data-v="${esc(mv)}">Noter mon record</button>`}${FERMER}</div>`);
 };
-const fAjouter = () => { const noms = [...new Set([...mouvements().filter(m => !m.maxi).map(m => m.mv), ...toutes().flatMap(j => { const f = Lecture.lireForce(j.force), w = Lecture.lireWod(j.wod, j.hyrox); return [...(f?.lignes || []), ...(w?.secs.flatMap(s => s.lignes) || [])].filter(o => o.mv && !o.max).map(o => o.mv); })])].sort((a, b) => a.localeCompare(b));
+const fAjouter = () => { const noms = [...new Set([...LIFTS, ...mouvements().filter(m => !m.maxi).map(m => m.mv), ...toutes().filter(j => visible(j.d)).flatMap(j => { const f = Lecture.lireForce(j.force), w = Lecture.lireWod(j.wod, j.hyrox); return [...(f?.lignes || []), ...(w?.secs.flatMap(s => s.lignes) || [])].filter(o => o.mv && !o.max).map(o => o.mv); })])].sort((a, b) => a.localeCompare(b));
   ouvrir(`<div class="dlg"><h2>Ajouter une charge</h2><p>Pour un mouvement fait en dehors du programme.</p><label>Mouvement<input id="a-mv" list="a-l" autocomplete="off"></label><datalist id="a-l">${noms.map(n => `<option value="${esc(n)}">`).join('')}</datalist><div class="paire"><label>Charge totale (kg)<input id="a-kg" inputmode="decimal" autocomplete="off"></label><label>Reps au total<input id="a-r" inputmode="numeric" autocomplete="off"></label></div><label>Date<input id="a-d" type="date" value="${iso(new Date())}"></label><button class="bt" data-a="garderAjout">Ajouter</button>${FERMER}</div>`); };
 const confirmer = (t, p, b, a, v = '') => ouvrir(`<div class="dlg"><h2>${t}</h2><p>${p}</p><button class="bt" data-a="${a}" data-v="${esc(v)}">${b}</button><button class="bt vide" data-a="fermer">Annuler</button></div>`);
 const SOURIRE = '<svg class="sourire" viewBox="0 0 120 120" aria-hidden="true"><path pathLength="1" d="M60 6A54 54 0 1 0 94 18"/><path pathLength="1" d="M34 70c9 22 43 22 52-4"/><path pathLength="1" d="M44 46v5M74 42v5"/></svg>';
@@ -293,12 +316,13 @@ const feter = (avant, haut, lignes = '') => {
 };
 function enregistrer() {
   const f = champs(date), avant = bilan(); f.fait = 1;
+  lire(date).force?.lignes.forEach((o, i) => { const k = 'f' + i, p = o.mv && prefForce(o, date, f, k); if (p && f[k + 'k'] === undefined) f[k + 'k'] = fr(p); });
   const c = calcul(date);
   DB.seances[date] = { d: date, titre: c.S.j.hyrox ? 'HYROX : ' + (c.S.wod?.nom || '') : titreJour(c.S), nom: c.S.wod?.nom, hyrox: c.S.j.hyrox, ref: c.S.wod?.ref || null, w: c.w, ton: c.ton, scores: c.scores, f: { ...f }, src: { ...c.S.j } };
   delete DB.brouillons[date]; delete DB.recup[date]; DB.choix[date] = 1; garder(); dessiner();
   const rec = bilan().rec.filter(r => r.id === date), n = suiteJours();
   feter(avant, c.ton ? `<div class="gros">${tonnes(c.ton)}</div><p>soulevés, soit ${esc(compare(c.ton))}</p>` : '<h2 style="margin-top:14px">Séance notée</h2>',
-    rec.map(r => `<li><b>Record au ${esc(r.mv.toLowerCase())}</b> : ${uV(r, r.v)} (avant ${uV(r, r.de)})</li>`).join('') + c.scores.map(s => `<li>${esc((s.c ? s.c + '. ' : '') + s.l)} : <b>${esc(scoreTxt(s))}</b></li>`).join('') + (n >= 3 && DB.seances[iso(new Date())] ? `<li>${n} jours de suite : pense à une journée de récup.</li>` : ''));
+    rec.map(r => `<li><b>Record au ${esc(r.mv.toLowerCase())}</b> : ${uV(r, r.v)} (avant ${uV(r, r.de)})</li>`).join('') + c.w.filter(w => w.rm && w.top).map(w => `<li>Max estimé au ${esc(w.mv.toLowerCase())} : <b>${kgT(Math.round(w.top * facteur(w.rm)))}</b>. Tes prochaines charges en % en tiennent compte.</li>`).join('') + c.scores.map(s => `<li>${esc((s.c ? s.c + '. ' : '') + s.l)} : <b>${esc(scoreTxt(s))}</b></li>`).join('') + (n >= 3 && DB.seances[iso(new Date())] ? `<li>${n} jours de suite : pense à une journée de récup.</li>` : ''));
 }
 const fRecup = () => { const a = iso(new Date()); ouvrir(`<div class="dlg"><h2>Jour de récup</h2><p>Touche les jours où tu t’es reposé.</p><div class="reps7">${[6, 5, 4, 3, 2, 1, 0].map(i => { const d = lendemain(a, -i), q = DB.seances[d]; return `<button data-a="recupDlg" data-v="${d}" aria-pressed="${!!DB.recup[d]}" ${q ? 'disabled' : ''}>${i === 0 ? 'Aujourd’hui' : i === 1 ? 'Hier' : cap1(dateFr(d, { weekday: 'long', day: 'numeric' }))}<small>${q ? 'séance' : DB.recup[d] ? 'récup' : ''}</small></button>`; }).join('')}</div><button class="bt" data-a="finRecup">Terminé</button></div>`); };
 let avantRecup = null;
@@ -308,7 +332,7 @@ const poser = (k, v) => { const f = champs(date); if (v === '' && k.endsWith('x'
 const sauvegarde = () => JSON.stringify({ carnet: 1, ref: DB.ref, seances: DB.seances, max: DB.max, choix: DB.choix, recup: DB.recup });
 const A = {
   aller: v => { fermer(); aller(v); },
-  ouvrir: v => { if (!source(v)) { dire('Cette séance n’est plus dans le programme'); return; } date = v; if (!DB.choix[v]) { DB.choix[v] = 1; garder(); } aller('plan'); },
+  ouvrir: v => { if (!source(v) || !visible(v)) { dire('Cette séance n’est plus dans le programme'); return; } date = v; if (!DB.choix[v]) { DB.choix[v] = 1; garder(); } aller('plan'); },
   noterJour: v => { date = v; aller('noter'); },
   pasVenu: v => { delete DB.choix[v]; delete DB.brouillons[v]; garder(); aller('semaine'); },
   sem: v => { sem = +v; dessiner(); },
@@ -324,7 +348,8 @@ const A = {
   effacerOui: v => { delete DB.seances[v]; delete DB.brouillons[v]; delete DB.choix[v]; garder(); fermer(); aller(ecran === 'charges' ? 'charges' : 'semaine'); dire('Effacé'); },
   supprLibre: v => confirmer('Effacer cette charge ?', 'Elle ne comptera plus dans tes records ni dans ton tonnage.', 'Effacer la charge', 'effacerOui', v),
   reglages, fermer, max: v => fMax(v), mouvement: v => fMouvement(v), ajouter: fAjouter,
-  garderMax: v => { const k = nombre($('#m-kg').value); if (!k) { dire('Écris une charge en kilos'); return; } DB.max[v] = { kg: k, d: iso(new Date()) }; garder(); fermer(); dessiner(); dire('Max enregistré'); },
+  garderMax: v => { const k = nombre($('#m-kg').value), r = nombre($('#m-r').value) || 1, mv = v || cap1(($('#m-mv')?.value || '').trim()); if (!k || !mv) { dire(mv ? 'Écris une charge en kilos' : 'Écris le mouvement'); return; } noterRecord(mv, k, r); fermer(); dessiner(); dire('Record enregistré'); },
+  sansRec: () => { DB.sansRec = 1; garder(); dessiner(); },
   garderAjout: () => { const mv = $('#a-mv').value.trim(), kg = nombre($('#a-kg').value), r = nombre($('#a-r').value) || 0, d = $('#a-d').value; if (!mv || !kg || !d) { dire('Il manque le mouvement, la charge ou la date'); return; } const nomv = mouvements().find(m => m.mv.toLowerCase() === mv.toLowerCase())?.mv || cap1(mv); DB.seances['m' + Date.now()] = { d, libre: true, titre: nomv, w: [{ mv: nomv, top: kg, n: 1, reps: r, ton: kg * r }], ton: kg * r, scores: [] }; garder(); fermer(); dessiner(); dire('Charge ajoutée'); },
   ref: v => { const premiere = !DB.ref; DB.ref = v; garder(); if (premiere) fermer(); else reglages(); dessiner(); },
   installer: async () => { if (invite) { invite.prompt(); await invite.userChoice; invite = null; fermer(); } },
@@ -337,6 +362,7 @@ const A = {
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && A[b.dataset.a]) A[b.dataset.a](b.dataset.v, b.dataset.k); });
 document.addEventListener('input', e => {
+  if (e.target.dataset?.m) { const i = e.target.id.slice(0, -1); noterRecord(e.target.dataset.m, nombre($('#' + i + 'k').value), nombre($('#' + i + 'r').value)); return; }
   const k = e.target.dataset?.k; if (!k || !date) return; const f = champs(date);
   f[k] = e.target.type === 'checkbox' ? (e.target.checked ? '1' : '') : e.target.value; garder();
   if (/^s\d+$/.test(k)) { const i = +k.slice(1), sec = lire(date).wod.secs[i]; sec.lignes.forEach((o, j) => { const c = $(`#c-w${i}_${j}r`); if (c && f[`w${i}_${j}r`] === undefined) c.value = repsAuto(o, sec, f, i) ?? ''; }); }

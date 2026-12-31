@@ -27,6 +27,8 @@
     let n = s.replace(/\([^)]*\)/g, '').replace(/@.*$/, '').replace(/\balt\.?\s*/i, '').replace(/\bavec passe\b|\blestés?\b/i, '').replace(/\s+/g, ' ').trim();
     n = n.replace(/\b(double )?dumbbells?\b/ig, 'DB').replace(/\bdouble (?=db)/i, '').replace(/\b2 ?(?=(DB|KB)\b)/i, '').replace(/\s*:\s*(max)?$/i, '').replace(/\s-\s.*$/, '').replace(/^(wall ball|deadlift|thruster|(?:.* )?cleans?)s$/i, '$1').trim();
     if (/^DL$/i.test(n)) n = 'Deadlift';
+    n = n.replace(/(\s)([A-Z])(?=[a-zé]+)/g, (t, e, c) => e + c.toLowerCase());
+    if (/^OHS$/i.test(n)) n = 'Overhead squat';
     if (/^STOH$/i.test(n)) n = 'Shoulder to overhead';
     if (/farmer/i.test(n)) n = /one arm|right|left/i.test(n) ? 'Farmer carry un bras' : 'Farmer carry';
     if (/^walking lunge db$|^db lunges?$/i.test(n)) n = 'DB walking lunge';
@@ -38,7 +40,7 @@
   function ligne(raw) {
     const o = { t: raw.trim() }; let s = o.t, m;
     if ((m = s.match(/^(?:min\s*)?(P?\d)\s*(?::|-(?=\s))\s*(.*)$/i))) s = m[2];
-    if ((m = s.match(/@\s*(\d+)\s*%?(?:\s*(?:à|to|-|\/|->)\s*(\d+))?\s*%/i))) { o.pct = +m[1]; if (m[2]) o.pct2 = +m[2]; }
+    if ((m = s.match(/@\s*(\d+)\s*%?(?:\s*(?:à|to|-|\/|->)\s*(\d+))?\s*%/i))) { o.pct = +m[1]; if (m[2]) o.pct2 = +m[2]; const b = s.match(/%\s*du\s*(\d+)\s*RM/i); if (b) o.base = +b[1]; }
     else if ((m = s.match(/@\s*(?:(\d)\s*x\s*)?(\d+(?:[.,]\d+)?)(?:\s*\/\s*(\d+(?:[.,]\d+)?))?\s*(cm|kg)?/i)) && !/cm/i.test(m[4] || '')) { o.kg = [num(m[2]), num(m[3] || m[2])]; if (m[1]) o.n = +m[1]; }
     let q = s.replace(/@.*$/, '').trim(); if (o.kg && !q) { o.seule = true; return o; }
     if ((m = q.match(/^(\d+)\s*m\s+(.*)$/))) { o.dist = +m[1]; q = m[2]; }
@@ -70,14 +72,15 @@
       else if ((m = l.match(/^(\d+)\s*RM\b/i))) { o.mv = nom(avant); o.rm = +m[1]; o.reps = +m[1]; o.n = 1; o.unite = 'barre'; }
       else if ((m = l.match(/^\d+x\s+max\s+(.*)$/i))) { o.mv = nom(m[1]); o.max = true; }
       else if (f.circuit && /^\d\s*:/.test(l)) { o = ligne(l); if (o.mv) o.tours = f.sets; }
-      else if (!f.circuit && /^@/.test(l) && prec && !prec.pct && !prec.kg) { const p = ligne(l); if (p.pct) prec.pct = p.pct; }
-      else if (!f.circuit && (m = l.match(/^(\d+)\s*x\s*(\d+)\b(?!\s*(?:m|sec|-|km))\s*(.*)$/i))) { const p = ligne(l); f.sets = +m[1]; o = { t: l, mv: nom(f.titre), reps: +m[2], n: 1, unite: 'barre' }; if (p.pct) o.pct = p.pct; }
+      else if (!f.circuit && /^@/.test(l) && prec && !prec.pct && !prec.kg) { const p = ligne(l); if (p.pct) { prec.pct = p.pct; prec.pct2 = p.pct2; prec.base = p.base; } }
+      else if (!f.circuit && (m = l.match(/^(\d+)\s*x\s*(\d+)\b(?!\s*(?:m|sec|-|km))\s*(.*)$/i))) { const p = ligne(l); f.sets = +m[1]; o = { t: l, mv: nom(f.titre), reps: +m[2], n: 1, unite: 'barre' }; if (p.pct) { o.pct = p.pct; o.pct2 = p.pct2; o.base = p.base; } }
       else if (!f.circuit && (m = l.match(/^(\d+)\s+(.+)$/)) && !/ateliers|pers\b|^\d+\s*sets?\b/i.test(l)) {
         const p = ligne(l), generique = /^(reps?|répétitions)\b/i.test(m[2]);
         if (p.pct || p.kg || /lest/i.test(l) || (p.mv && plein.some(x => /^@\s*\d.*%/.test(x))) || (generique && f.titre !== plein[0] && CHARGE.test(f.titre))) { o = p; o.mv = generique ? nom(f.titre) : (p.mv || nom(m[2])); o.reps = +m[1]; o.n = o.n || 1; o.unite = o.unite || 'barre'; if (/lest/i.test(l)) { o.lest = true; o.unite = 'lest'; } }
       }
       const p0 = f.lignes[i - 1];
       if (o.mv && /\bgauche$/i.test(o.mv) && p0?.mv && /\bdroite$/i.test(p0.mv)) { p0.mv = p0.mv.replace(/\s*droite$/i, ''); p0.cotes = 2; delete o.mv; }
+      if (o.pct && !o.base && /du\s*RM/i.test(l)) { const x = f.lignes.find(y => y.rm); if (x) o.base = x.rm; }
       if (o.mv) prec = o;
       if (/[a-z]{4}/i.test(l) && !/^(test|puis|every)\b/i.test(l)) avant = l;
       f.lignes.push(o);

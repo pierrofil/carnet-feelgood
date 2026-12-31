@@ -16,8 +16,10 @@ Une page web installable, sans compte ni serveur : les données restent sur le t
 2. Lancer `python3 outils/version.py`, compléter `JOURNAL.md`.
 
 ## Règles
+- Une séance n'apparaît que le jour même. Les jours passés de la semaine et de la précédente restent accessibles pour noter ses charges.
+- Une séance en % prend le record noté dans « Mes records », ou le dernier test s'il est plus récent (moyenne Epley / Brzycki, arrondi à 2,5 kg).
 - Deux valeurs (22/15, 15/12 Cal, 60/50cm) : toujours hommes / femmes.
-- Simple avant tout : toucher une séance, la lire, noter ses charges, gagner son trophée. Aucune étape en plus, pas d'explications sur le RPE ni de sources dans l'appli.
+- Simple avant tout : toucher la séance du jour, la lire, noter ses charges, gagner son trophée. Aucune étape en plus, pas d'explications sur le RPE ni de sources dans l'appli.
 - Données : clé `carnet-feelgood` du stockage local. Toujours relire les anciennes ; un champ nouveau peut manquer. Un trophée gagné ne se perd pas.
 - Aucun trophée ni rappel ne pousse à s'entraîner tous les jours ; le repos est valorisé.
 - Français simple, tutoiement. Couleurs et logo de la salle.
