@@ -107,6 +107,9 @@ dialog::backdrop{background:rgb(8 20 15/.7)}
 .choix strong{display:block;font:400 26px/1.1 Titre,Georgia,serif}
 .fete{background:var(--vert);color:#fff;text-align:center;padding:30px 18px 28px}
 .fete .bt{background:var(--jaune);color:#152a22;margin-top:22px}
+/* Le bouton reste visible même avec beaucoup de trophées */
+.fete>.bt{position:sticky;bottom:16px;box-shadow:0 0 0 16px var(--vert)}
+.fete .maj{display:block;width:100%;min-height:44px;margin-top:8px;border:2px solid var(--jaune);color:var(--jaune);font-weight:650;text-align:center}.fete span.maj{border:0;padding-top:9px}
 .fete .gros{font-size:58px;margin:14px 0 10px}
 .fete ul{list-style:none;padding:0;margin:20px 0 0;text-align:left}.fete li{padding:11px 0;border-top:1px solid #4a685d}
 .sourire{width:118px;height:118px}

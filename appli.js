@@ -15,7 +15,7 @@ const lundi = s => { const d = jour(s); d.setDate(d.getDate() - (d.getDay() + 6)
 
 /* ---------- Mémoire du téléphone ---------- */
 const CLE = 'carnet-feelgood';
-const neuf = () => ({ v: 1, ref: null, seances: {}, max: {}, choix: {}, recup: {}, brouillons: {} });
+const neuf = () => ({ v: 1, ref: null, seances: {}, max: {}, histo: {}, choix: {}, recup: {}, brouillons: {} });
 let DB = neuf(), memoire = true;
 try { DB = Object.assign(neuf(), JSON.parse(localStorage.getItem(CLE) || '{}')); } catch (e) { memoire = false; }
 const garder = () => { try { localStorage.setItem(CLE, JSON.stringify(DB)); memoire = true; } catch (e) { memoire = false; } };
@@ -51,7 +51,15 @@ const choisirJour = () => { sem = Math.max(0, semCourante()); };
 const facteur = n => n <= 1 ? 1 : ((1 + n / 30) + 1 / (1.0278 - 0.0278 * n)) / 2;
 const listeSeances = () => Object.entries(DB.seances).map(([id, s]) => ({ id, ...s })).sort((a, b) => a.d.localeCompare(b.d) || a.id.localeCompare(b.id));
 const recordNote = mv => { const k = Object.keys(DB.max).find(x => x.toLowerCase() === mv.toLowerCase()), m = k && DB.max[k]; return m ? { k: m.k || m.kg, r: m.r || 1, kg: m.kg, d: m.d, d0: m.d0 || m.d } : null; };
-const noterRecord = (mv, k, r) => { const c = Object.keys(DB.max).find(x => x.toLowerCase() === mv.toLowerCase()) || mv, a = iso(new Date()); if (!k) delete DB.max[c]; else { r = Math.min(Math.max(Math.round(r) || 1, 1), 10); DB.max[c] = { k, r, kg: k * facteur(r), d: a, d0: DB.max[c]?.d0 || DB.max[c]?.d || a }; } garder(); };
+/* Chaque changement de record est daté (ap : noté après la séance du jour) : le mettre à jour n'efface pas le record battu avant, ni son trophée. */
+const histoDe = mv => { const k = Object.keys(DB.histo).find(x => x.toLowerCase() === mv.toLowerCase()); return k && DB.histo[k]; };
+const dater = (mv, k) => {
+  const a = iso(new Date()), ap = Object.values(DB.seances).some(s => s.d === a) ? 1 : 0, m = recordNote(mv);
+  const h = histoDe(mv) || (DB.histo[mv] = m ? [{ d: m.d0, k: m.k }] : []), i = h.findIndex(e => e.d === a && (e.ap || 0) === ap);
+  if (i >= 0) h.splice(i, 1); if (k) h.push({ d: a, k, ap });
+};
+const recordAvant = (mv, d) => { const m = recordNote(mv), h = histoDe(mv); return Math.max(0, ...(h?.length ? h : [{ d: m.d0, k: m.k }]).filter(e => e.d < d || (e.d === d && !e.ap)).map(e => Math.min(e.k, m.k))); };
+const noterRecord = (mv, k, r) => { const c = Object.keys(DB.max).find(x => x.toLowerCase() === mv.toLowerCase()) || mv, a = iso(new Date()); dater(c, k); if (!k) delete DB.max[c]; else { r = Math.min(Math.max(Math.round(r) || 1, 1), 10); DB.max[c] = { k, r, kg: k * facteur(r), d: a, d0: DB.max[c]?.d0 || DB.max[c]?.d || a }; } garder(); };
 const maxDe = (mv, avant) => {
   let r = null; const m = recordNote(mv); if (m) r = { kg: m.kg, d: m.d, src: 'max' };
   listeSeances().forEach(s => { if (avant && s.d >= avant) return; s.w.forEach(w => { if (w.mv === mv && w.rm && w.top && (!r || s.d >= r.d)) r = { kg: w.top * facteur(w.rm), d: s.d, src: 'test' }; }); });
@@ -124,7 +132,7 @@ function bilan(L = listeSeances()) {
   const ok = (id, d) => { if (!R.at[id]) R.at[id] = d; };
   L.forEach(s => {
     R.ton += s.ton || 0; OBJ.forEach(o => R.ton >= o[2] && ok('o' + o[1], s.d));
-    Object.keys(DB.max).forEach(mv => { const m = recordNote(mv); if (m.d0 <= s.d && m.k > (best[mv] || 0)) best[mv] = m.k; });
+    Object.keys(DB.max).forEach(mv => { const k = recordAvant(mv, s.d); if (k > (best[mv] || 0)) best[mv] = k; });
     const vus = {}; s.w.forEach(w => { const v = w.maxi ? w.reps : w.top; if (v && v > (vus[w.mv]?.v || 0)) vus[w.mv] = { v, maxi: w.maxi }; });
     Object.entries(vus).forEach(([mv, { v, maxi }]) => { if (best[mv] && v > best[mv]) R.rec.push({ mv, v, de: best[mv], d: s.d, id: s.id, maxi }); if (!best[mv] || v > best[mv]) best[mv] = v; });
     [1, 5, 10, 25, 50].forEach(n => R.rec.length >= n && ok('r' + n, s.d));
@@ -316,6 +324,8 @@ const feter = (avant, haut, lignes = '') => {
   const ap = bilan(), T = TROPHEES.flatMap(t => t[2]).filter(t => ap.at[t[0]] && !avant.at[t[0]]), pr = presque(ap);
   ouvrir(`<div class="fete">${SOURIRE}${haut}${T.length ? `<div class="gagnes">${T.slice(-4).map(t => `<div><em aria-hidden="true">${t[1]}</em><b>${esc(t[2])}</b></div>`).join('')}</div>${T.length > 4 ? `<p>Et ${T.length - 4} autre${T.length > 5 ? 's' : ''} trophée${T.length > 5 ? 's' : ''}</p>` : ''}` : ''}${lignes ? `<ul>${lignes}</ul>` : ''}${pr ? `<p style="margin-top:16px">Prochain trophée : ${esc(pr)}</p>` : ''}${memoire ? '' : '<p style="margin-top:14px"><b>Attention, ce navigateur ne garde pas les données.</b></p>'}<button class="bt" data-a="fini">Continuer</button></div>`);
 };
+/* Record noté battu en séance : un seul geste pour que les prochaines charges en % suivent. Un test (3RM) compte déjà tout seul. */
+const majPossible = (r, w) => { const m = !r.maxi && recordNote(r.mv), s = w.filter(x => x.mv === r.mv && x.top === r.v && !x.rm).sort((a, b) => (b.par || 1) - (a.par || 1))[0]; return m && s && r.v > m.k ? `<button class="maj" data-a="majRecord" data-k="${r.v}x${Math.min(s.par || 1, 10)}" data-v="${esc(r.mv)}">Mettre à jour mes records</button>` : ''; };
 function enregistrer() {
   const f = champs(date), avant = bilan(); f.fait = 1;
   lire(date).force?.lignes.forEach((o, i) => { const k = 'f' + i, p = o.mv && prefForce(o, date, f, k); if (p && f[k + 'k'] === undefined) f[k + 'k'] = fr(p); });
@@ -324,14 +334,14 @@ function enregistrer() {
   delete DB.brouillons[date]; delete DB.recup[date]; DB.choix[date] = 1; garder(); dessiner();
   const rec = bilan().rec.filter(r => r.id === date), n = suiteJours();
   feter(avant, c.ton ? `<div class="gros">${tonnes(c.ton)}</div><p>soulevés, soit ${esc(compare(c.ton))}</p>` : '<h2 style="margin-top:14px">Séance notée</h2>',
-    rec.map(r => `<li><b>Record au ${esc(r.mv.toLowerCase())}</b> : ${uV(r, r.v)} (avant ${uV(r, r.de)})</li>`).join('') + c.w.filter(w => w.rm && w.top).map(w => `<li>Max estimé au ${esc(w.mv.toLowerCase())} : <b>${kgT(Math.round(w.top * facteur(w.rm)))}</b>. Tes prochaines charges en % en tiennent compte.</li>`).join('') + c.scores.map(s => `<li>${esc((s.c ? s.c + '. ' : '') + s.l)} : <b>${esc(scoreTxt(s))}</b></li>`).join('') + (n >= 3 && DB.seances[iso(new Date())] ? `<li>${n} jours de suite : pense à une journée de récup.</li>` : ''));
+    rec.map(r => `<li><b>Record au ${esc(r.mv.toLowerCase())}</b> : ${uV(r, r.v)} (avant ${uV(r, r.de)})${majPossible(r, c.w)}</li>`).join('') + c.w.filter(w => w.rm && w.top).map(w => `<li>Max estimé au ${esc(w.mv.toLowerCase())} : <b>${kgT(Math.round(w.top * facteur(w.rm)))}</b>. Tes prochaines charges en % en tiennent compte.</li>`).join('') + c.scores.map(s => `<li>${esc((s.c ? s.c + '. ' : '') + s.l)} : <b>${esc(scoreTxt(s))}</b></li>`).join('') + (n >= 3 && DB.seances[iso(new Date())] ? `<li>${n} jours de suite : pense à une journée de récup.</li>` : ''));
 }
 const fRecup = () => { const a = iso(new Date()); ouvrir(`<div class="dlg"><h2>Jour de récup</h2><p>Touche les jours où tu t’es reposé.</p><div class="reps7">${[6, 5, 4, 3, 2, 1, 0].map(i => { const d = lendemain(a, -i), q = DB.seances[d]; return `<button data-a="recupDlg" data-v="${d}" aria-pressed="${!!DB.recup[d]}" ${q ? 'disabled' : ''}>${i === 0 ? 'Aujourd’hui' : i === 1 ? 'Hier' : cap1(dateFr(d, { weekday: 'long', day: 'numeric' }))}<small>${q ? 'séance' : DB.recup[d] ? 'récup' : ''}</small></button>`; }).join('')}</div><button class="bt" data-a="finRecup">Terminé</button></div>`); };
 let avantRecup = null;
 
 /* ---------- Actions ---------- */
 const poser = (k, v) => { const f = champs(date); if (v === '' && k.endsWith('x')) { delete f[k]; const s = k.slice(0, -1) + 'k'; Object.keys(f).forEach(x => { if (x.startsWith(s) && x !== s) delete f[x]; }); } else f[k] = String(v); garder(); };
-const sauvegarde = () => JSON.stringify({ carnet: 1, ref: DB.ref, seances: DB.seances, max: DB.max, choix: DB.choix, recup: DB.recup });
+const sauvegarde = () => JSON.stringify({ carnet: 1, ref: DB.ref, seances: DB.seances, max: DB.max, histo: DB.histo, choix: DB.choix, recup: DB.recup });
 const A = {
   aller: v => { fermer(); aller(v); },
   ouvrir: v => { if (!source(v) || !visible(v)) { dire('Cette séance n’est plus dans le programme'); return; } date = v; if (!DB.choix[v]) { DB.choix[v] = 1; garder(); } aller('plan'); },
@@ -351,6 +361,7 @@ const A = {
   supprLibre: v => confirmer('Effacer cette charge ?', 'Elle ne comptera plus dans tes records ni dans ton tonnage.', 'Effacer la charge', 'effacerOui', v),
   reglages, fermer, max: v => fMax(v), mouvement: v => fMouvement(v), ajouter: fAjouter,
   garderMax: v => { const k = nombre($('#m-kg').value), r = nombre($('#m-r').value) || 1, mv = v || cap1(($('#m-mv')?.value || '').trim()); if (!k || !mv) { dire(mv ? 'Écris une charge en kilos' : 'Écris le mouvement'); return; } noterRecord(mv, k, r); fermer(); dessiner(); dire('Record enregistré'); },
+  majRecord: (v, k) => { const [kg, n] = k.split('x').map(Number); noterRecord(v, kg, n); const b = $('[data-a=majRecord][data-v="' + CSS.escape(v) + '"]', D); if (b) b.outerHTML = `<span class="maj" role="status">Noté dans tes records : ${kgT(kg)} × ${n}</span>`; },
   sansRec: () => { DB.sansRec = 1; garder(); dessiner(); },
   garderAjout: () => { const mv = $('#a-mv').value.trim(), kg = nombre($('#a-kg').value), r = nombre($('#a-r').value) || 0, d = $('#a-d').value; if (!mv || !kg || !d) { dire('Il manque le mouvement, la charge ou la date'); return; } const nomv = mouvements().find(m => m.mv.toLowerCase() === mv.toLowerCase())?.mv || cap1(mv); DB.seances['m' + Date.now()] = { d, libre: true, titre: nomv, w: [{ mv: nomv, top: kg, n: 1, reps: r, ton: kg * r }], ton: kg * r, scores: [] }; garder(); fermer(); dessiner(); dire('Charge ajoutée'); },
   ref: v => { const premiere = !DB.ref; DB.ref = v; garder(); if (premiere) fermer(); else reglages(); dessiner(); },
@@ -358,7 +369,7 @@ const A = {
   fichier: () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([sauvegarde()], { type: 'application/json' })); a.download = `carnet-feelgood-${iso(new Date())}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); },
   copier: async () => { try { await navigator.clipboard.writeText(sauvegarde()); dire('Sauvegarde copiée. Colle-la dans tes notes.'); } catch (e) { ouvrir(`<div class="dlg"><h2>Copie ce texte</h2><textarea readonly>${esc(sauvegarde())}</textarea>${FERMER}</div>`); $('textarea', D).select(); } },
   restaurer: () => ouvrir(`<div class="dlg"><h2>Reprendre une sauvegarde</h2><p>Elle remplace ce qui est noté sur ce téléphone.</p><label>Fichier de sauvegarde<input id="r-f" type="file" accept=".json,application/json,text/plain" style="font-size:16px"></label><label>Ou colle ta sauvegarde ici<textarea id="r-t"></textarea></label><button class="bt" data-a="restaurerOui">Remplacer mes données</button>${FERMER}</div>`),
-  restaurerOui: async () => { const fi = $('#r-f').files[0]; let o; try { o = JSON.parse(fi ? await fi.text() : $('#r-t').value); if (!o.carnet || typeof o.seances !== 'object' || !Object.values(o.seances).every(s => /^\d{4}-\d\d-\d\d$/.test(s.d) && Array.isArray(s.w))) throw 0; } catch (e) { dire('Ce n’est pas une sauvegarde du carnet'); return; } DB = Object.assign(neuf(), { ref: o.ref || DB.ref, seances: o.seances, max: o.max || {}, choix: o.choix || {}, recup: o.recup || {} }); choisirJour(); garder(); fermer(); dessiner(); aller('semaine'); dire('Sauvegarde reprise'); },
+  restaurerOui: async () => { const fi = $('#r-f').files[0]; let o; try { o = JSON.parse(fi ? await fi.text() : $('#r-t').value); if (!o.carnet || typeof o.seances !== 'object' || !Object.values(o.seances).every(s => /^\d{4}-\d\d-\d\d$/.test(s.d) && Array.isArray(s.w))) throw 0; } catch (e) { dire('Ce n’est pas une sauvegarde du carnet'); return; } DB = Object.assign(neuf(), { ref: o.ref || DB.ref, seances: o.seances, max: o.max || {}, histo: o.histo || {}, choix: o.choix || {}, recup: o.recup || {} }); choisirJour(); garder(); fermer(); dessiner(); aller('semaine'); dire('Sauvegarde reprise'); },
   toutEffacer: () => confirmer('Tout effacer ?', 'Séances, records et trophées seront perdus, sauf si tu as une sauvegarde.', 'Tout effacer', 'toutOui'),
   toutOui: () => { DB = neuf(); garder(); choisirJour(); dessiner(); accueil(); },
 };

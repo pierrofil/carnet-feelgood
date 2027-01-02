@@ -21,8 +21,11 @@ with sync_playwright() as p:
         if not g.query_selector('.cartes'):g.click('nav [data-v=semaine]')
         g.click(f'.cartes [data-v="{d}"]');g.wait_for_selector('.bas')
     def noter(d):ouvre(d);g.click('.bas [data-v=noter]');g.wait_for_selector('#enreg')
-    def fin(n=None):
-        g.click('#enreg');g.wait_for_selector('.fete')
+    def gagnes():
+        g.click('nav [data-v=trophees]');g.wait_for_timeout(100);n=vue().split(' ')[0];r=g.evaluate("[...document.querySelectorAll('.tr .ok b')].map(x=>x.textContent)");g.click('nav [data-v=semaine]');g.wait_for_selector('.sem');return int(n.split()[0]),r
+    def fin(n=None,maj=False):
+        g.click('#enreg');g.wait_for_selector('.fete');assert (g.query_selector('[data-a=majRecord]') is not None)==maj
+        if maj:shot('maj',False);g.click('[data-a=majRecord]');assert 'Noté dans tes records' in g.inner_text('dialog') and not g.query_selector('[data-a=majRecord]');shot('maj2',False)
         if n:g.wait_for_timeout(1000);shot(n,False)
         t=g.inner_text('dialog');g.click('[data-a=fini]');g.wait_for_selector('.cartes');return t.replace('\n',' | ')
     g.clock.set_fixed_time('2026-12-31T11:30:00+01:00')
@@ -58,7 +61,17 @@ with sync_playwright() as p:
     jour('2027-01-09',[0,1]);assert g.is_disabled('[aria-label="Semaine suivante"]') and 'lundi' in vue() and 'Deadlift' in vue()
     jour('2027-01-11',[0,1]);noter('2027-01-11');g.fill('#c-s0','9');g.fill('#c-s0s','41');g.fill('#c-w0_4k','30');assert '9:41' in fin()
     jour('2027-01-12',[0,1]);noter('2027-01-12');g.click('[data-a=detail]');g.fill('#c-f4k0','30');g.fill('#c-f4k1','32,5');fin()
-    jour('2027-01-13',[0,1]);ouvre('2027-01-13');assert '88\u00a0kg' in vue();g.click('.bas [data-v=noter]');g.wait_for_selector('#enreg');g.fill('#c-f4k','112,5');shot('8');t=fin();print('MER2',t);assert 'Record' in t and 'avant 110' in t and '3 jours de suite' in t
+    jour('2027-01-13',[0,1]);ouvre('2027-01-13');assert '88\u00a0kg' in vue();g.click('.bas [data-v=noter]');g.wait_for_selector('#enreg');g.fill('#c-f4k','112,5');shot('8');t=fin(maj=True);print('MER2',t);assert 'Record' in t and 'avant 110' in t and '3 jours de suite' in t
+    # le record battu passe dans « Mes records » en un geste, et le trophée gagné reste, même en effaçant puis retapant la case
+    m=db()['max']['Back squat'];assert (m['k'],m['r'])==(112.5,6),m
+    n,T=gagnes();assert 'Premier record' in T
+    g.click('nav [data-v=charges]');g.click('[data-v=records]');g.wait_for_selector('[data-m="Back squat"]');assert g.input_value('[data-m="Back squat"][id$=k]')=='112,5'
+    R('Back squat','');g.locator('[data-m="Back squat"][id$=k]').press_sequentially('115');g.click('nav [data-v=semaine]');g.wait_for_selector('.sem');assert gagnes()==(n,T)
+    # un record corrigé à la baisse (faute de frappe) ne bloque pas les suivants
+    g.click('nav [data-v=charges]');g.click('[data-v=records]');g.wait_for_selector('[data-m="Back squat"]');R('Back squat','1125');R('Back squat','112,5','6');g.click('nav [data-v=semaine]');g.wait_for_selector('.sem');assert gagnes()==(n,T)
+    # un téléphone resté sur l'ancienne version (records sans historique) garde aussi son trophée
+    s=db();a=json.loads(json.dumps(s));a.pop('histo');a['max']['Back squat']={'k':110,'r':1,'kg':110,'d':'2027-01-07','d0':'2026-12-31'};ecrire=lambda o:(g.evaluate("o=>localStorage.setItem('carnet-feelgood',JSON.stringify(o))",o),g.reload(),g.wait_for_selector('.sem'))
+    ecrire(a);assert gagnes()==(n,T);g.click('nav [data-v=charges]');g.click('[data-v=records]');g.wait_for_selector('[data-m="Back squat"]');R('Back squat','112,5');g.click('nav [data-v=semaine]');g.wait_for_selector('.sem');assert gagnes()==(n,T);ecrire(s)
     # sans record : conseil d'après la dernière fois (90 kg à 70 %)
     jour('2027-01-14',[0,1]);assert '3 jours de suite' in vue();shot('9',False);g.click('.mot [data-a=recup]');g.click('[data-a=fini]');assert 'Jour de récup' in vue()
     jour('2027-01-15',[0,1]);noter('2027-01-15');assert 'Mettre 90' in vue()
@@ -79,8 +92,11 @@ with sync_playwright() as p:
     with g.expect_download() as dl:g.click('[data-a=fichier]')
     dl.value.save_as('/tmp/s.json');g.click('[data-a=toutEffacer]');g.click('[data-a=toutOui]');g.click('[data-a=ref][data-v=b]')
     g.click('[data-a=reglages]');g.click('[data-a=restaurer]');g.set_input_files('#r-f','/tmp/s.json');g.click('[data-a=restaurerOui]');g.wait_for_timeout(200)
-    assert len(db()['seances'])==len(s['seances']) and db()['recup']==s['recup'] and db()['max']==s['max']
+    assert len(db()['seances'])==len(s['seances']) and db()['recup']==s['recup'] and db()['max']==s['max'] and db()['histo']==s['histo']
     ouvre('2027-01-13');g.click('.bas [data-v=noter]');g.click('[data-a=effacer]');g.click('[data-a=effacerOui]');g.wait_for_timeout(100);assert '2027-01-13' not in db()['seances']
+    # petit écran, beaucoup de trophées d'un coup : « Continuer » est visible sans faire défiler
+    s=db();g.set_viewport_size({'width':360,'height':640});g.evaluate("localStorage.setItem('carnet-feelgood',JSON.stringify({ref:'h'}))");jour('2027-01-04',[0]);noter('2027-01-04');g.fill('#c-s0','6');g.click('#enreg');g.wait_for_selector('.gagnes');g.wait_for_timeout(1000)
+    z=g.evaluate("(()=>{const r=document.querySelector('[data-a=fini]').getBoundingClientRect(),d=document.querySelector('dialog');return [r.top,r.bottom,innerHeight,d.scrollHeight>d.clientHeight]})()");assert z[3] and z[0]>0 and z[1]<=z[2],z;shot('petit',False);g.click('[data-a=fini]');ecrire(s)
     # tout l'affichage en 360 px, clair et sombre
     for th in('light','dark'):
         g.emulate_media(color_scheme=th);g.set_viewport_size({'width':360,'height':740})

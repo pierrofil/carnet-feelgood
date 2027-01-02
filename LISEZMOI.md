@@ -20,7 +20,7 @@ Une page web installable, sans compte ni serveur : les données restent sur le t
 - Une séance en % prend le record noté dans « Mes records », ou le dernier test s'il est plus récent (moyenne Epley / Brzycki, au kilo près, avec un arrondi à 2,5 kg proposé).
 - Deux valeurs (22/15, 15/12 Cal, 60/50cm) : toujours hommes / femmes.
 - Simple avant tout : toucher la séance du jour, la lire, noter ses charges, gagner son trophée. Aucune étape en plus, pas d'explications sur le RPE ni de sources dans l'appli.
-- Données : clé `carnet-feelgood` du stockage local. Toujours relire les anciennes ; un champ nouveau peut manquer. Un trophée gagné ne se perd pas.
+- Données : clé `carnet-feelgood` du stockage local. Toujours relire les anciennes ; un champ nouveau peut manquer. Un trophée gagné ne se perd pas. `histo` garde la date de chaque changement de « Mes records ».
 - Aucun trophée ni rappel ne pousse à s'entraîner tous les jours ; le repos est valorisé.
 - Français simple, tutoiement. Couleurs et logo de la salle.
 - Dépôt public : aucun nom de personne, aucune donnée personnelle, ni notes coach, ni semaines à venir.
